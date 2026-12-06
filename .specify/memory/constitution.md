@@ -1,18 +1,17 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: 3.3.0 → 3.4.0 (MINOR — material expansion of the Target
-  Audience & UX Philosophy section)
+  Version change: 3.4.0 → 3.5.0 (MINOR — new principle)
   Modified principles: none
+  Added principles:
+    - X. Dependency Updates at Release: every release reviews open Dependabot
+      alerts and pull requests and applies the supported package updates;
+      unsupported updates are recorded in the release review, not forced
   Modified sections:
-    - Target Audience & UX Philosophy: audience named as product managers and
-      other less-technical builders who keep code and supporting documents
-      (Markdown specs, Word, Excel, PowerPoint, PDF, images) in one git
-      repository instead of splitting them across GitHub, Google Docs, and
-      Atlassian tools; viewing every common file type added as a primary use
-      case; user-facing copy must lead with this positioning
-  Rationale: product repositioning (PR #144)
-  Added principles: none
+    - Governance (Compliance): release review also confirms the dependency
+      review required by Principle X
+  Rationale: maintainer request to make dependency updates a standing part of
+  every release
   Added sections: none
   Removed sections: none
   Templates requiring updates:
@@ -21,9 +20,9 @@
     - .specify/templates/tasks-template.md — ✅ no change needed
     - .specify/templates/checklist-template.md — ✅ no change needed
     - .specify/templates/constitution-template.md — ✅ no change needed
-    - README.md — ✅ updated (same PR)
-    - AGENTS.md — ✅ updated (Product Direction, same PR)
-    - CLAUDE.md — ✅ updated (Product Direction, same PR)
+    - CONTRIBUTING.md — ✅ updated (Release Expectations, same PR)
+    - AGENTS.md — ✅ updated (Releases, same PR)
+    - CLAUDE.md — ✅ updated (Commands, same PR)
   Follow-up TODOs: none
 -->
 
@@ -139,6 +138,27 @@ tag and publishes in the same run. The release branch for that version (Principl
 merged to `main` before the run is started. A maintainer-pushed `vX.Y.Z` tag remains a valid
 manual fallback.
 
+### X. Dependency Updates at Release
+
+Every release MUST include a dependency review. Before release approval, the agent or
+contributor preparing the release MUST review every open Dependabot alert and every open
+Dependabot pull request for the repository, covering all package manifests (the root package,
+`ui/`, and any other manifest Dependabot watches), and MUST apply each update that is
+supported. An update is supported when the new version keeps a license compatible with
+Principle VI, needs no change to the supported runtime or platforms, and the full verification
+(`npm run verify`, including its `npm audit` gate) passes with it on the release branch.
+Supported updates land on the release branch, either by merging the Dependabot pull request
+or by applying the same change there.
+
+An update that is not supported (for example a major version that needs its own feature work,
+a fix that is not published yet, a package pinned outside the npm registry, or an update that
+fails verification) MUST NOT be forced into the release. The release-review artifact
+(Principle VIII) MUST include a dependency section that lists the updates applied and, for
+each update left out, the package, the Dependabot alert or pull request, and the reason. If
+the agent cannot read Dependabot alerts with its access, it MUST run `npm audit` and
+`npm outdated` for each manifest instead, say so in the release review, and ask the
+maintainer for any alerts those commands do not cover.
+
 ## Technology Stack
 
 - **Backend**: TypeScript on Node.js 22+ (active LTS)
@@ -189,11 +209,11 @@ implementation decisions, code reviews, and release gates MUST comply with these
 - **Compliance**: Every pull request MUST pass CI checks that enforce test coverage
   thresholds and build integrity. Reviewers MUST verify alignment with constitution
   principles. Every release review MUST also confirm that the package version, changelog,
-  README review, and contrarian QA report are complete, and every release MUST have the
-  maintainer's chat approval required by Principle IX.
+  README review, contrarian QA report, and Principle X dependency review are complete,
+  and every release MUST have the maintainer's chat approval required by Principle IX.
 - **Documentation paths**: Reviews for specs, plans, task lists, README updates, and other
   committed documentation MUST reject newly introduced absolute contributor-local paths.
 - **Runtime guidance**: See `AGENTS.md` and `CLAUDE.md` for development-time conventions and
   workflow details that supplement but do not override this constitution.
 
-**Version**: 3.4.0 | **Ratified**: 2026-03-28 | **Last Amended**: 2026-11-27
+**Version**: 3.5.0 | **Ratified**: 2026-03-28 | **Last Amended**: 2026-12-06
