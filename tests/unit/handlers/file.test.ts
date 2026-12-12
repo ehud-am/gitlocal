@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { testClient } from 'hono/testing'
 import { createApp } from '../../../src/server.js'
+import { permissionsIgnored } from '../../support/permissions.js'
 
 function makeGitRepo(): { dir: string; branch: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'gitlocal-files-test-'))
@@ -616,7 +617,7 @@ describe('manual file operation handlers', () => {
     expect(missingFile.status).toBe(404)
   })
 
-  it('rejects stale deletes and surfaces filesystem delete failures', async () => {
+  it.skipIf(permissionsIgnored)('rejects stale deletes and surfaces filesystem delete failures', async () => {
     writeFileSync(join(dir, 'locked.txt'), 'locked')
     const app = createApp(dir)
     const readRes = await app.fetch(new Request(`http://localhost/api/file?path=${encodeURIComponent('locked.txt')}&branch=${branch}`))
@@ -1171,7 +1172,7 @@ describe('folder operation handlers', () => {
     }
   })
 
-  it('reports folder delete filesystem errors as failed results', async () => {
+  it.skipIf(permissionsIgnored)('reports folder delete filesystem errors as failed results', async () => {
     const { dir, cleanup } = makeGitRepo()
     try {
       const app = createApp(dir)

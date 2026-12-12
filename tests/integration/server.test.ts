@@ -15,6 +15,7 @@ import {
   setRepoPath,
   setStartupOpenTarget,
 } from '../../src/server.js'
+import { permissionsIgnored } from '../support/permissions.js'
 
 const APP_VERSION = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'),
@@ -936,7 +937,7 @@ describe('Server integration', () => {
     })
   })
 
-  it('createApp falls back to the picker instead of opening a folder that is unreadable from the start', () => {
+  it.skipIf(permissionsIgnored)('createApp falls back to the picker instead of opening a folder that is unreadable from the start', () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const unreadableDir = mkdtempSync(join(tmpdir(), 'gitlocal-unreadable-'))
@@ -951,7 +952,7 @@ describe('Server integration', () => {
     }
   })
 
-  it('GET /api/tree returns the structured PERMISSION_DENIED envelope when the open folder becomes unreadable mid-session', async () => {
+  it.skipIf(permissionsIgnored)('GET /api/tree returns the structured PERMISSION_DENIED envelope when the open folder becomes unreadable mid-session', async () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const unreadableDir = mkdtempSync(join(tmpdir(), 'gitlocal-unreadable-'))

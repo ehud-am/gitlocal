@@ -225,7 +225,7 @@ export interface CommitChangesResponse {
   shortHash?: string
 }
 
-export type RemoteSyncStatus = 'pushed' | 'pulled' | 'up-to-date' | 'blocked' | 'failed'
+type RemoteSyncStatus = 'pushed' | 'pulled' | 'up-to-date' | 'blocked' | 'failed'
 
 export interface RemoteSyncResponse {
   ok: boolean
@@ -252,7 +252,7 @@ export interface TreeNode {
   generatedLocalState?: GeneratedLocalState
 }
 
-export type FileEncoding = 'utf-8' | 'base64' | 'none'
+type FileEncoding = 'utf-8' | 'base64' | 'none'
 export type FileContentType = 'markdown' | 'json' | 'text' | 'image' | 'binary' | 'svg' | 'pdf' | 'csv' | 'excel' | 'pptx' | 'docx' | 'html'
 
 export interface FileContent {
@@ -271,8 +271,8 @@ export interface ManualFileMutationRequest {
   revisionToken?: string
 }
 
-export type ManualFileOperation = 'create' | 'update' | 'delete'
-export type ManualFileOperationStatus = 'created' | 'updated' | 'deleted' | 'conflict' | 'blocked' | 'failed'
+type ManualFileOperation = 'create' | 'update' | 'delete'
+type ManualFileOperationStatus = 'created' | 'updated' | 'deleted' | 'conflict' | 'blocked' | 'failed'
 
 export interface ManualFileOperationResult {
   ok: boolean
@@ -349,7 +349,7 @@ export interface FolderBrowseEntry {
   repositoryRootPath?: string
 }
 
-export interface FolderBrowseRoot {
+interface FolderBrowseRoot {
   name: string
   path: string
 }
@@ -387,13 +387,13 @@ export interface FolderCloneRepositoryRequest {
 }
 
 export type SearchMode = 'name' | 'content' | 'both'
-export type SearchMatchType = 'name' | 'content'
+type SearchMatchType = 'name' | 'content'
 export type GeneratedLocalVisibility = 'hide' | 'show' | 'only'
 export type GeneratedLocalState = 'tracked' | 'local-only' | 'generated' | 'ignored' | 'unknown'
 export type SearchContentKind = 'all' | 'markdown'
 export type SearchTrackedMode = 'tracked-only' | 'include-generated-local' | 'generated-local-only'
 export type RepositoryStatusTone = 'neutral' | 'info' | 'warning' | 'danger'
-export type KeyDocumentCategory = 'README' | 'agent-instructions' | 'specs' | 'docs' | 'recent' | 'changed' | 'folder'
+type KeyDocumentCategory = 'README' | 'agent-instructions' | 'specs' | 'docs' | 'recent' | 'changed' | 'folder'
 export type ChangedFileState =
   | 'modified'
   | 'added'
@@ -406,13 +406,7 @@ export type ChangedFileState =
   | 'diverged'
   | 'clean'
   | 'unknown'
-export type BackgroundChangeKind = 'refreshed' | 'modified' | 'deleted' | 'moved' | 'unavailable' | 'conflict'
-
-export interface ReadingPreference {
-  sidebarCollapsed: boolean
-  generatedLocalVisibility: GeneratedLocalVisibility
-  defaultSearchScope: SearchScope
-}
+type BackgroundChangeKind = 'refreshed' | 'modified' | 'deleted' | 'moved' | 'unavailable' | 'conflict'
 
 export interface RepositoryStatusSummary {
   repoName: string
@@ -426,7 +420,7 @@ export interface RepositoryStatusSummary {
   detailBadges: Array<{ label: string; tone: RepositoryStatusTone }>
 }
 
-export interface RepositoryStatusSummaryPayload {
+interface RepositoryStatusSummaryPayload {
   text: string
   tone: RepositoryStatusTone
   remoteLabel: string
@@ -465,6 +459,7 @@ export interface KeyDocumentItem {
   available: boolean
 }
 
+/** @public Used by the UI through ui/src/types/index.ts. */
 export interface RecentItem {
   path: string
   type: 'file' | 'folder'
