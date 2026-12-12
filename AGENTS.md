@@ -4,7 +4,7 @@ Auto-generated from all feature plans. Last updated: 2026-07-05
 
 ## Active Technologies
 - **Runtime**: Node.js 22+ (active LTS), TypeScript 5.x
-- **HTTP server**: Hono ^4.x + @hono/node-server ^2.x
+- **HTTP server**: Hono ^5.x + @hono/node-server ^2.x
 - **Frontend**: React 18, Vite 7, @tanstack/react-query, react-markdown, remark-gfm, rehype-highlight
 - **Build**: esbuild (server bundle), Vite 7 (UI bundle)
 - **Test**: Vitest + @vitest/coverage-v8 (≥90% per-file branch coverage enforced)
