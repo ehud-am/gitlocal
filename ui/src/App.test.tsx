@@ -1631,8 +1631,10 @@ describe('App', () => {
         workingTreeRevision: `${branch ?? currentBranch}-rev`,
         currentPath: path ?? '',
         resolvedPath: path ?? '',
-        currentPathType: path ? 'file' : 'none',
-        resolvedPathType: path ? 'file' : 'none',
+        // `docs` is a folder; reporting it as a file sends the app to load it as one, which can
+        // replace the folder view the test waits for.
+        currentPathType: path === 'docs' ? 'dir' : path ? 'file' : 'none',
+        resolvedPathType: path === 'docs' ? 'dir' : path ? 'file' : 'none',
         pathSyncState: path ? 'clean' : 'none',
         repoSync: {
           mode: 'up-to-date',

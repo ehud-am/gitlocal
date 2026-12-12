@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.20.0 - Unreleased
+## 0.20.1 - Unreleased
+
+- Release of the 0.20.0 changes below with the macOS app and Homebrew cask. The 0.20.0 GitHub release was published by hand before the release workflow ran; GitHub releases here are immutable, so the macOS app could not be attached to it. 0.20.0 is on npm only.
+- The release workflow stops before publishing anything when the GitHub release for the version is already published without the macOS app, and a rerun no longer fails on an npm version that is already published or on a release that already has the app attached.
+- A branch-switch UI test reported the `docs` folder as a file in its mock, which could make it fail on CI.
+
+## 0.20.0 - 2026-12-12 (npm only)
 
 - Commands in the terminal that runs `gitlocal`: `o`/`open` opens the browser again, `s`/`status` prints the version, URL, open folder, uptime and process ID, `q`/`quit` stops GitLocal, `h`/`help` lists them. Only when the terminal is interactive.
 - Settings moved to `~/.config/gitlocal` ([#145](https://github.com/ehud-am/gitlocal/issues/145)), or `$XDG_CONFIG_HOME/gitlocal` when that is set. `GITLOCAL_CONFIG_DIR` overrides both. Settings saved by earlier versions in `~/.gitlocal` are moved the first time each one is read, and `~/.gitlocal` is removed once empty.
