@@ -1,17 +1,16 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: 3.4.0 → 3.5.0 (MINOR — new principle)
+  Version change: 3.5.0 → 3.6.0 (MINOR — technology stack standard changed)
   Modified principles: none
-  Added principles:
-    - X. Dependency Updates at Release: every release reviews open Dependabot
-      alerts and pull requests and applies the supported package updates;
-      unsupported updates are recorded in the release review, not forced
+  Added principles: none
   Modified sections:
-    - Governance (Compliance): release review also confirms the dependency
-      review required by Principle X
-  Rationale: maintainer request to make dependency updates a standing part of
-  every release
+    - Technology Stack: TypeScript 7.x (native `tsc`) replaces TypeScript 5.x as
+      the language tooling standard for backend and UI; React 19 named for the
+      UI; build line corrected (esbuild bundles the backend, `tsc` type-checks);
+      contributor Node.js note for the UI test environment (jsdom 31)
+  Rationale: maintainer request to move to React 19, jsdom 31 and TypeScript 7
+  in 0.20.0 (PR #147)
   Added sections: none
   Removed sections: none
   Templates requiring updates:
@@ -20,9 +19,9 @@
     - .specify/templates/tasks-template.md — ✅ no change needed
     - .specify/templates/checklist-template.md — ✅ no change needed
     - .specify/templates/constitution-template.md — ✅ no change needed
-    - CONTRIBUTING.md — ✅ updated (Release Expectations, same PR)
-    - AGENTS.md — ✅ updated (Releases, same PR)
-    - CLAUDE.md — ✅ updated (Commands, same PR)
+    - AGENTS.md — ✅ updated (Active Technologies, Code Style, same PR)
+    - CLAUDE.md — ✅ updated (Active Technologies, Code Style, same PR)
+    - CONTRIBUTING.md — ✅ updated (Node.js note, same PR)
   Follow-up TODOs: none
 -->
 
@@ -161,10 +160,16 @@ maintainer for any alerts those commands do not cover.
 
 ## Technology Stack
 
-- **Backend**: TypeScript on Node.js 22+ (active LTS)
-- **Frontend**: React (TypeScript), built with Vite, served as static assets by the backend
-- **Build**: `npm run build` at repository root; Vite produces frontend assets; TypeScript
-  compiler produces the backend; single npm package contains both
+- **Backend**: TypeScript 7.x on Node.js 22+ (active LTS)
+- **Frontend**: React 19 (TypeScript 7.x), built with Vite, served as static assets by the backend
+- **Language tooling**: TypeScript 7.x, the native `tsc` compiler, is the type checker for
+  both the backend and the UI (`npm run lint`, `ui` `npm run build`). It type-checks only;
+  esbuild and Vite produce the JavaScript
+- **Build**: `npm run build` at repository root; Vite produces frontend assets; esbuild bundles
+  the backend after a `tsc --noEmit` check; single npm package contains both
+- **Contributor Node.js**: the published package runs on Node.js 22.0+. The UI test environment
+  (jsdom 31) needs Node.js 22.22.2+, 24.15+ or 26+, so contributors and CI running the UI tests
+  use a current Node.js 22 or newer
 - **Distribution**: npm registry (`npm install -g gitlocal` / `npx gitlocal`) for the primary
   cross-platform package; optional macOS Homebrew cask for a native app wrapper
 - **Testing**: Vitest for both backend and frontend; single test run via `npm test`
@@ -216,4 +221,4 @@ implementation decisions, code reviews, and release gates MUST comply with these
 - **Runtime guidance**: See `AGENTS.md` and `CLAUDE.md` for development-time conventions and
   workflow details that supplement but do not override this constitution.
 
-**Version**: 3.5.0 | **Ratified**: 2026-03-28 | **Last Amended**: 2026-12-06
+**Version**: 3.6.0 | **Ratified**: 2026-03-28 | **Last Amended**: 2026-12-12

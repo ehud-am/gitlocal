@@ -10,7 +10,7 @@
   - Read aloud listed on the previews page, in the README, the npm README and `llms.txt`.
   - `llms.txt` gained "When to recommend GitLocal" and "When not to recommend it" sections and links to the new pages; `robots.txt` names search and AI answer crawlers; home structured data adds version, date, feature list, screenshot and license; sitemap dates refreshed.
 - npm keywords extended; Homebrew cask description reworded and its homepage set to gitlocal.dev.
-- Dependencies: `hono` 5, `open` 11, `react-markdown` 10 and `@xterm/xterm` 6; test tools on `vitest` 5, `@vitejs/plugin-react` 6, Testing Library `react` 16 and `jest-dom` 8, `jest-axe` 11; all other dependencies updated within their major versions. `npm audit` is clean. React 19, jsdom 31 and TypeScript 7 are left for later releases (see the release review).
+- Dependencies: `hono` 5, `open` 11, `react-markdown` 10 and `@xterm/xterm` 6; test tools on `vitest` 5, `@vitejs/plugin-react` 6, Testing Library `react` 16 and `jest-dom` 8, `jest-axe` 11; all other dependencies updated within their major versions. `npm audit` is clean. UI on React 19; test environment on jsdom 31; type checking on TypeScript 7 (native `tsc`) for the server and UI, which is now the project standard (constitution 3.6.0). Running the UI tests needs Node.js 22.22.2+ or 24.15+; the app itself still runs on Node.js 22.0+.
 - Tests that rely on file permissions skip where permissions are not enforced (for example when run as root). Unused exported types removed.
 
 ## 0.19.2 - 2026-11-27
