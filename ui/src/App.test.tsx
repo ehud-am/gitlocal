@@ -1646,6 +1646,11 @@ describe('App', () => {
 
     renderWithClient()
 
+    // Switch only once the file from the URL is selected, as a user would; otherwise only the
+    // 3-second sync poll reconciles the path and the assertions below can time out on slow CI.
+    await waitFor(() => {
+      expect(api.getSyncStatus).toHaveBeenCalledWith('docs/guide.md', 'main')
+    })
     await chooseBranch('origin/release')
 
     await waitFor(() => {
