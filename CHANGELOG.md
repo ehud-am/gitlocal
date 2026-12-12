@@ -2,6 +2,7 @@
 
 ## 0.20.0 - Unreleased
 
+- Commands in the terminal that runs `gitlocal`: `o`/`open` opens the browser again, `s`/`status` prints the version, URL, open folder, uptime and process ID, `q`/`quit` stops GitLocal, `h`/`help` lists them. Only when the terminal is interactive.
 - Settings moved to `~/.config/gitlocal` ([#145](https://github.com/ehud-am/gitlocal/issues/145)), or `$XDG_CONFIG_HOME/gitlocal` when that is set. `GITLOCAL_CONFIG_DIR` overrides both. Settings saved by earlier versions in `~/.gitlocal` are moved the first time each one is read, and `~/.gitlocal` is removed once empty.
 - gitlocal.dev:
   - New use-case pages (keep specs, decks and code in one repo; review what an AI coding agent changed; open Word, Excel and PowerPoint files from a git repo) and comparison pages (GitHub's web viewer, VS Code, Google Docs and Confluence), linked from every page footer and the home page.

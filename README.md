@@ -69,6 +69,8 @@ gitlocal listening on http://localhost:54321
 
 Keep that terminal window open while you use GitLocal. Press **Ctrl+C** when you want to stop it.
 
+While it runs, type `o` (or `open`) and Enter to open the browser again, `s` (`status`) to print the version, URL, open folder and uptime, or `q` (`quit`) to stop GitLocal. Ctrl+C also stops it.
+
 You can also run GitLocal without installing it globally:
 
 ```bash
