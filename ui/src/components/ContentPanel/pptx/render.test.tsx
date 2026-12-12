@@ -88,8 +88,8 @@ describe('node rendering', () => {
       textBox: box({ x: 5, y: 6, w: 7, h: 8 }),
     }))
     const outer = container.querySelector('.pptx-viewer-shape') as HTMLElement
-    expect(outer.style).toMatchObject({ left: '1px', top: '2px', transform: 'rotate(30deg)', filter: 'drop-shadow(1px 1px 1px black)' })
-    expect((outer.firstElementChild as HTMLElement).style.transform).toBe('scale(-1, -1)')
+    expect(outer.style).toMatchObject({ left: '1px', top: '2px', transform: 'rotate(30deg)', filter: 'drop-shadow(black 1px 1px 1px)' })
+    expect((outer.firstElementChild as HTMLElement).style.transform).toMatch(/^scale\(-1(, -1)?\)$/)
     const fill = container.querySelector('.pptx-viewer-fill') as HTMLElement
     expect(fill.style.backgroundColor).toBe('rgb(0, 255, 0)')
     expect(fill.style.clipPath).toContain('path(evenodd')

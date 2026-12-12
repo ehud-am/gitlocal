@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { homedir } from 'node:os'
+import { configFilePath } from './config-dir.js'
 
 export interface ReadAloudPreference {
   // "system" (the macOS System Voice / browser default) or a voice name.
@@ -21,7 +21,7 @@ export function isValidReadAloudRate(value: unknown): value is number {
 }
 
 function defaultPreferencePath(): string {
-  return process.env.GITLOCAL_READ_ALOUD_PREFERENCE_PATH || join(homedir(), '.gitlocal', 'read-aloud-preference.json')
+  return process.env.GITLOCAL_READ_ALOUD_PREFERENCE_PATH || configFilePath('read-aloud-preference.json')
 }
 
 // Missing, corrupt, or partly invalid files fall back field by field to the defaults.

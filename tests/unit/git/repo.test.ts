@@ -70,6 +70,7 @@ import {
   buildRepositoryStatusSummary,
   withGitOutputCache,
 } from '../../../src/git/repo.js'
+import { permissionsIgnored } from '../../support/permissions.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -1364,7 +1365,7 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('propagates a directory read failure instead of silently returning an empty listing', () => {
+  it.skipIf(permissionsIgnored)('propagates a directory read failure instead of silently returning an empty listing', () => {
     if (process.platform === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const unreadableDir = mkdtempSync(join(tmpdir(), 'gitlocal-unreadable-listing-'))
@@ -2033,7 +2034,7 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('returns SSH key listing fallback when the conventional folder is unreadable', () => {
+  it.skipIf(permissionsIgnored)('returns SSH key listing fallback when the conventional folder is unreadable', () => {
     const originalHome = process.env.HOME
     const homeDir = mkdtempSync(join(tmpdir(), 'gitlocal-ssh-blocked-home-'))
     const sshDir = join(homeDir, '.ssh')
@@ -2073,7 +2074,7 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('surfaces git config write failures when updating repository identity', () => {
+  it.skipIf(permissionsIgnored)('surfaces git config write failures when updating repository identity', () => {
     const { dir, cleanup } = makeGitRepo()
     const gitDir = join(dir, '.git')
 
@@ -2405,7 +2406,7 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('creates child folders, initializes git repositories, and clones into subfolders', () => {
+  it.skipIf(permissionsIgnored)('creates child folders, initializes git repositories, and clones into subfolders', () => {
     const workspace = mkdtempSync(join(tmpdir(), 'gitlocal-setup-'))
     const source = makeGitRepo()
     const readOnlyDir = mkdtempSync(join(tmpdir(), 'gitlocal-readonly-'))

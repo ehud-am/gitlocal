@@ -11,7 +11,7 @@ grep -Eq '^[[:space:]]*sha256 "[^"]+"' "${CASK_PATH}"
 grep -Eq '^[[:space:]]*url "[^"]+"' "${CASK_PATH}"
 grep -Eq '^[[:space:]]*name "GitLocal"' "${CASK_PATH}"
 grep -Eq '^[[:space:]]*desc "[^"]+"' "${CASK_PATH}"
-grep -Eq '^[[:space:]]*homepage "https://github.com/ehud-am/gitlocal"' "${CASK_PATH}"
+grep -Eq '^[[:space:]]*homepage "https://gitlocal.dev"' "${CASK_PATH}"
 grep -Eq '^[[:space:]]*app "GitLocal.app"' "${CASK_PATH}"
 
 if grep -q "PLACEHOLDER_SHA256" "${CASK_PATH}"; then

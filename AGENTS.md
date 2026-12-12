@@ -3,9 +3,9 @@
 Auto-generated from all feature plans. Last updated: 2026-07-05
 
 ## Active Technologies
-- **Runtime**: Node.js 22+ (active LTS), TypeScript 5.x
-- **HTTP server**: Hono ^4.x + @hono/node-server ^1.x
-- **Frontend**: React 18, Vite 7, @tanstack/react-query, react-markdown, remark-gfm, rehype-highlight
+- **Runtime**: Node.js 22+ (active LTS), TypeScript 7.x (native `tsc`, type-check only; esbuild and Vite emit JavaScript)
+- **HTTP server**: Hono ^5.x + @hono/node-server ^2.x
+- **Frontend**: React 19, Vite 8, @tanstack/react-query, react-markdown, remark-gfm, rehype-highlight
 - **Build**: esbuild (server bundle), Vite 7 (UI bundle)
 - **Test**: Vitest + @vitest/coverage-v8 (≥90% per-file branch coverage enforced)
 - **State**: All state in-process or derived from filesystem/git at request time
@@ -82,7 +82,7 @@ Every release reviews open Dependabot alerts and pull requests (constitution Pri
 
 ## Code Style
 
-TypeScript 5.x + Node.js 22+: follow standard conventions. Use `.js` extensions on all imports (NodeNext module resolution). Keep product server, CLI, and UI behavior in the existing TypeScript/React stack. Swift is permitted only for the scoped macOS native wrapper under `native/macos/`, and shell/Ruby packaging files are permitted only for Homebrew/macOS release automation under `packaging/macos/` and `.github/workflows/`.
+TypeScript 7.x + Node.js 22+: follow standard conventions. Use `.js` extensions on all imports (NodeNext module resolution). Keep product server, CLI, and UI behavior in the existing TypeScript/React stack. Swift is permitted only for the scoped macOS native wrapper under `native/macos/`, and shell/Ruby packaging files are permitted only for Homebrew/macOS release automation under `packaging/macos/` and `.github/workflows/`.
 
 ## Recent Changes
 - 028-mac-md-open-preview: Added TypeScript 5.x on Node.js 22+ for server/CLI and React UI; Swift 5.x for the scoped macOS wrapper + Existing Hono local server, @hono/node-server, React 18, Vite 7, @tanstack/react-query, react-markdown, remark-gfm, rehype-highlight, highlight.js, Radix UI primitives already present; macOS AppKit/WebKit and Uniform Type Identifiers for wrapper registration

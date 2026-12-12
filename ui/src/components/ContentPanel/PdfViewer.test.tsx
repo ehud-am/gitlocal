@@ -102,8 +102,10 @@ describe('PdfViewer', () => {
         }), 0)
       }),
     })))
-    // Deliberately do NOT mock getContext — jsdom's real (unimplemented) getContext returns
-    // undefined, exercising the `!canvasContext` skip branch once the canvas has been found.
+    // getContext returns null (as a browser does when a context can't be created), exercising
+    // the `!canvasContext` skip branch once the canvas has been found. Stubbed explicitly because
+    // jsdom returns a real context when the optional canvas package is installed.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const { container } = render(<PdfViewer content="dGVzdA==" />)
     await waitFor(() => {
       expect(container.querySelector('canvas[data-pdf-page="1"]')).not.toBeNull()

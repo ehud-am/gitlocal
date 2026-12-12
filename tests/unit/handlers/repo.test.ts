@@ -7,6 +7,7 @@ import { testClient } from 'hono/testing'
 import { createApp } from '../../../src/server.js'
 import { expandHomePath } from '../../../src/handlers/repo.js'
 import { writeStartupFolderPreference } from '../../../src/services/startup-preferences.js'
+import { permissionsIgnored } from '../../support/permissions.js'
 
 const APP_VERSION = JSON.parse(
   readFileSync(new URL('../../../package.json', import.meta.url), 'utf-8'),
@@ -127,7 +128,7 @@ describe('infoHandler', () => {
     }
   })
 
-  it('recovers into picker mode with a clear message on the second consecutive check, tolerating one transient read failure first', async () => {
+  it.skipIf(permissionsIgnored)('recovers into picker mode with a clear message on the second consecutive check, tolerating one transient read failure first', async () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const folder = mkdtempSync(join(tmpdir(), 'gitlocal-info-unreadable-'))
@@ -167,7 +168,7 @@ describe('infoHandler', () => {
     }
   })
 
-  it('resets the unreadable-path streak once the folder becomes readable again', async () => {
+  it.skipIf(permissionsIgnored)('resets the unreadable-path streak once the folder becomes readable again', async () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const folder = mkdtempSync(join(tmpdir(), 'gitlocal-info-flaky-'))
@@ -566,7 +567,7 @@ describe('repositoryParentFolderHandler', () => {
     })
   })
 
-  it('walks past an unreadable immediate parent to the nearest readable ancestor', async () => {
+  it.skipIf(permissionsIgnored)('walks past an unreadable immediate parent to the nearest readable ancestor', async () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const grandparent = mkdtempSync(join(tmpdir(), 'gitlocal-parent-walk-'))

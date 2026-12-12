@@ -30,16 +30,34 @@
     {
       "@type": "SoftwareApplication",
       "name": "GitLocal",
-      "url": "https://gitlocal.dev",
+      "url": "https://gitlocal.dev/",
       "description": "GitLocal is a free, local viewer for git repositories that hold both code and documents. Product managers and builders open code, Markdown specs, Word, Excel, PowerPoint, PDF, and image files in place, review what changed, and make small edits, without an IDE.",
-      "applicationCategory": "DeveloperApplication",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Git repository viewer",
       "operatingSystem": "macOS, Windows, Linux",
+      "softwareVersion": "0.20.0",
+      "dateModified": "2026-12-12",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
       "offers": {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "USD"
       },
+      "featureList": [
+        "Word (.docx), Excel (.xlsx, .xls) and PowerPoint (.pptx) previews",
+        "PDF, CSV, SVG, HTML, JSON and image previews",
+        "GitHub-like Markdown rendering",
+        "Changed-files review panel",
+        "Plain-language git status",
+        "Repository-wide search",
+        "Small edits with conflict protection",
+        "Read aloud with on-device voices",
+        "Integrated terminal for AI coding agents"
+      ],
+      "screenshot": "https://gitlocal.dev/assets/site/screenshot-repo.jpg",
       "downloadUrl": "https://www.npmjs.com/package/gitlocal",
+      "installUrl": "https://gitlocal.dev/install/",
       "sameAs": [
         "https://github.com/ehud-am/gitlocal",
         "https://www.npmjs.com/package/gitlocal"
@@ -168,6 +186,29 @@
     </div>
   </section>
 
+  <section class="features" id="use-cases">
+    <div class="wrap">
+      <h2 class="section-title center">Use cases and comparisons</h2>
+      <div class="feature-grid">
+        <a class="feature-card feature-link" href="use-cases/product-managers/">
+          <h3>Keep specs, decks and code in one repo</h3>
+          <p>How product managers keep Markdown specs, Word documents, decks and spreadsheets in git with the code.</p>
+          <span class="card-link">Read more &rarr;</span>
+        </a>
+        <a class="feature-card feature-link" href="use-cases/review-ai-agent-changes/">
+          <h3>Review what an AI agent changed</h3>
+          <p>See every file a coding agent added, changed or deleted, and read the results in place.</p>
+          <span class="card-link">Read more &rarr;</span>
+        </a>
+        <a class="feature-card feature-link" href="compare/">
+          <h3>How GitLocal compares</h3>
+          <p>Next to GitHub&rsquo;s web viewer, VS Code, and Google Docs or Confluence.</p>
+          <span class="card-link">Read more &rarr;</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <section class="install" id="install">
     <div class="wrap">
       <h2 class="section-title center">Get started now. It is free.</h2>
@@ -254,6 +295,8 @@
       <nav class="footer-col" aria-label="Explore">
         <h2>Explore</h2>
         <a href="features/">Features</a>
+        <a href="use-cases/">Use cases</a>
+        <a href="compare/">Compare</a>
         <a href="install/">Install</a>
         <a href="community/">Community</a>
         <a href="faq/">FAQ</a>

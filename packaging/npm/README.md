@@ -29,6 +29,8 @@ gitlocal .
 
 `gitlocal .` opens the current folder; pass any path (`gitlocal ~/projects/my-app`) to open a different one, or run `gitlocal` with no argument to reopen the last used folder. GitLocal starts a local server, opens your default browser, and prints the local URL — keep that terminal window open while you use it.
 
+While it runs, type `o` (or `open`) and Enter to open the browser again, `s` (`status`) to print the version, URL, open folder and uptime, or `q` (`quit`) to stop GitLocal. Ctrl+C also stops it.
+
 Prefer not to install anything first? Run it once with:
 
 ```sh
@@ -40,6 +42,7 @@ npx gitlocal
 - A GitHub-like file tree and folder view for any local folder or git repository, with a changed-files review panel and repository search.
 - Several files open at once in editor-style tabs, with a folder tab that takes you back to the GitHub-like folder view.
 - Built-in preview for Word (`.docx`), Excel (`.xlsx`/`.xls`), PowerPoint (`.pptx`), PDF, CSV, SVG, and HTML files, plus GitHub-style Markdown, JSON, and images. GitHub's web UI often can't render these file types inline and offers only a raw download.
+- Read aloud for the open preview or a selection, with on-device voices (macOS system voices, or the browser's local voices elsewhere). Nothing leaves your machine.
 - Local print, Save as PDF, email/share, copy, and download fallback actions on rendered Markdown.
 - Small edits with conflict protection, and an integrated terminal for running an AI coding agent.
 
@@ -57,6 +60,7 @@ Taking part happens on GitHub and needs a free GitHub account. GitLocal itself s
 ## More documentation
 
 - Product overview, screenshots, and full feature list: https://gitlocal.dev
+- Use cases and comparisons with GitHub's web viewer, VS Code, and Google Docs: https://gitlocal.dev/use-cases/ and https://gitlocal.dev/compare/
 - Native macOS app (beta), source builds, development setup, architecture notes, and troubleshooting: https://github.com/ehud-am/gitlocal#readme
 
 ## License

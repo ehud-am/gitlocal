@@ -159,6 +159,17 @@ async function selectTrackedVisibility(name: RegExp) {
   fireEvent.click(await screen.findByRole('menuitemradio', { name }))
 }
 
+// The branch selector renders before the branch list arrives; choosing a value that has no
+// option yet would change it to "". Wait for the option, as a person would.
+async function chooseBranch(value: string): Promise<void> {
+  const select = await screen.findByRole('combobox', { name: /branch selector/i })
+  await waitFor(() => {
+    expect(select).toBeEnabled()
+    expect([...select.querySelectorAll('option')].some((option) => option.value === value)).toBe(true)
+  })
+  fireEvent.change(select, { target: { value } })
+}
+
 describe('App', () => {
   const getItem = vi.fn()
   const setItem = vi.fn()
@@ -544,7 +555,8 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByText('Path does not exist: /tmp/repo/missing.md')).toBeInTheDocument()
+    // Shown in the status banner and in the empty file view.
+    expect((await screen.findAllByText('Path does not exist: /tmp/repo/missing.md')).length).toBeGreaterThan(0)
     await waitFor(() => {
       expect(api.getFile).not.toHaveBeenCalledWith('README.md', 'main', false)
     })
@@ -1062,8 +1074,8 @@ describe('App', () => {
 
     await waitFor(() => {
       expect(within(tree).queryByText('.env')).not.toBeInTheDocument()
+      expect(postMessage).toHaveBeenCalledWith({ command: 'dotfiles-state', value: 'true' })
     })
-    expect(postMessage).toHaveBeenCalledWith({ command: 'dotfiles-state', value: 'true' })
   })
 
   it('does not render an inline Tracked/All/Local dropdown in the sidebar toolbar', async () => {
@@ -1125,8 +1137,9 @@ describe('App', () => {
           expect(within(tree).queryByText(name)).not.toBeInTheDocument()
         }
       }
+      // The state goes back to native from an effect, which can run after the tree re-renders.
+      expect(postMessage).toHaveBeenCalledWith({ command: 'tracked-visibility-state', value: target })
     })
-    expect(postMessage).toHaveBeenCalledWith({ command: 'tracked-visibility-state', value: target })
   })
 
   it('does not render a Refresh button in the top toolbar', async () => {
@@ -1562,7 +1575,10 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByRole('combobox', { name: /branch selector/i })).toHaveValue('main')
+    const select = await screen.findByRole('combobox', { name: /branch selector/i })
+    await waitFor(() => {
+      expect(select).toHaveValue('main')
+    })
   })
 
   it('switches to a remote-tracking branch and reconciles a missing selected path after checkout', async () => {
@@ -1631,14 +1647,18 @@ describe('App', () => {
 
     renderWithClient()
 
-    fireEvent.change(await screen.findByRole('combobox', { name: /branch selector/i }), {
-      target: { value: 'origin/release' },
+    // Switch only once the file from the URL is selected, as a user would; otherwise only the
+    // 3-second sync poll reconciles the path and the assertions below can time out on slow CI.
+    await waitFor(() => {
+      expect(api.getSyncStatus).toHaveBeenCalledWith('docs/guide.md', 'main')
     })
+    await chooseBranch('origin/release')
 
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: /branch selector/i })).toHaveValue('release')
     })
-    expect(await screen.findByRole('heading', { name: 'docs' })).toBeInTheDocument()
+    // Checkout, the follow-up sync check and the folder view render in sequence; allow a slow runner.
+    expect(await screen.findByRole('heading', { name: 'docs' }, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText(/moved you to docs/i)).toBeInTheDocument()
     expect(api.getSyncStatus).toHaveBeenCalledWith('docs/guide.md', 'release')
   })
@@ -1693,9 +1713,7 @@ describe('App', () => {
 
     renderWithClient()
 
-    fireEvent.change(await screen.findByRole('combobox', { name: /branch selector/i }), {
-      target: { value: 'feature' },
-    })
+    await chooseBranch('feature')
 
     expect(await screen.findByRole('heading', { name: /switch branches/i })).toBeInTheDocument()
     expect(screen.getByDisplayValue('WIP before switching to feature')).toBeInTheDocument()

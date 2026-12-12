@@ -1,4 +1,19 @@
+# GitLocal's site is public documentation. Search engines and AI answer engines
+# may crawl and cite every page.
+
 User-agent: *
+Allow: /
+
+# Named so the intent is explicit for search and AI answer crawlers.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: DuckAssistBot
 Allow: /
 
 Sitemap: https://gitlocal.dev/sitemap.xml

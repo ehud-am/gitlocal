@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server'
 import type { Server } from 'node:http'
-import { classifyLocalPath, validateRepo } from './git/repo.js'
+import { CLI_COMMANDS_HINT, attachCliCommands } from './cli-commands.js'
+import { classifyLocalPath, getAppVersion, validateRepo } from './git/repo.js'
 import { createApp, getRepoPath, getStartupOpenTarget } from './server.js'
 import { rememberStartupFolder, resolveStartupFolder } from './services/startup-preferences.js'
 import { attachTerminalWebSocketServer } from './terminal/websocket.js'
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
     rememberStartupFolder(launchPath, repoPath ? 'explicit-launch' : 'native-open')
   }
 
+  const startedAt = new Date()
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, async (info) => {
     const url = `http://127.0.0.1:${info.port}`
     console.log(`gitlocal listening on ${url}`)
@@ -95,6 +97,16 @@ async function main(): Promise<void> {
     } else {
       console.log(`No folder specified — opening: ${launchPath}`)
     }
+    if (process.stdin.isTTY) {
+      console.log(CLI_COMMANDS_HINT)
+      attachCliCommands({
+        input: process.stdin,
+        output: process.stdout,
+        open: () => openBrowser(url),
+        quit: shutdown,
+        status: () => ({ version: getAppVersion(), url, folder: getRepoPath(), startedAt, pid: process.pid }),
+      })
+    }
     if (openSystemBrowser) {
       await openBrowser(url)
     }
@@ -104,7 +116,7 @@ async function main(): Promise<void> {
   // options are passed above), so this cast reflects the real runtime type.
   attachTerminalWebSocketServer(server as Server)
 
-  const shutdown = (): void => {
+  function shutdown(): void {
     console.log('\nShutting down...')
     server.close()
     process.exit(0)

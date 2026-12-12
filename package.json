@@ -1,6 +1,6 @@
 {
   "name": "gitlocal",
-  "version": "0.19.2",
+  "version": "0.20.0",
   "description": "View code and documents in one local git repo: Markdown, Word, Excel, PowerPoint, PDF, and images, in your browser",
   "keywords": [
     "git",
@@ -20,7 +20,17 @@
     "docs as code",
     "product management",
     "browser-based git ui",
-    "gitlocal"
+    "gitlocal",
+    "product manager",
+    "spec viewer",
+    "office viewer",
+    "word viewer",
+    "excel viewer",
+    "powerpoint viewer",
+    "ai coding agent",
+    "claude code",
+    "codex",
+    "read aloud"
   ],
   "type": "module",
   "main": "./dist/index.js",
@@ -62,22 +72,22 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
-    "hono": "^4.13.16",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.1",
     "node-pty": "^1.1.0",
-    "open": "^10.1.0",
-    "ws": "^8.23.1"
+    "open": "^11.0.4",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
-    "@emnapi/core": "^1.9.1",
-    "@emnapi/runtime": "^1.9.1",
-    "@types/node": "^22.0.0",
-    "@types/ws": "^8.18.1",
-    "@vitest/coverage-v8": "^4.1.12",
-    "esbuild": "^0.28.1",
-    "knip": "^6.32.2",
-    "typescript": "^5.8.3",
-    "vitest": "^4.1.12"
+    "@emnapi/core": "^1.11.3",
+    "@emnapi/runtime": "^1.11.3",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "knip": "^6.55.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "postcss": "^8.5.10"

@@ -17,6 +17,7 @@ ui/coverage/
 .yarn/
 .pnpm-store/
 ui/.vite/
+*.tsbuildinfo
 *.tgz
 .npm-readme-backup.md
 npm-debug.log*

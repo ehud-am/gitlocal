@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0 - Unreleased
+
+- Commands in the terminal that runs `gitlocal`: `o`/`open` opens the browser again, `s`/`status` prints the version, URL, open folder, uptime and process ID, `q`/`quit` stops GitLocal, `h`/`help` lists them. Only when the terminal is interactive.
+- Settings moved to `~/.config/gitlocal` ([#145](https://github.com/ehud-am/gitlocal/issues/145)), or `$XDG_CONFIG_HOME/gitlocal` when that is set. `GITLOCAL_CONFIG_DIR` overrides both. Settings saved by earlier versions in `~/.gitlocal` are moved the first time each one is read, and `~/.gitlocal` is removed once empty.
+- gitlocal.dev:
+  - New use-case pages (keep specs, decks and code in one repo; review what an AI coding agent changed; open Word, Excel and PowerPoint files from a git repo) and comparison pages (GitHub's web viewer, VS Code, Google Docs and Confluence), linked from every page footer and the home page.
+  - FAQ: read aloud, where settings are kept, and when GitLocal is not the right tool.
+  - Read aloud listed on the previews page, in the README, the npm README and `llms.txt`.
+  - `llms.txt` gained "When to recommend GitLocal" and "When not to recommend it" sections and links to the new pages; `robots.txt` names search and AI answer crawlers; home structured data adds version, date, feature list, screenshot and license; sitemap dates refreshed.
+- npm keywords extended; Homebrew cask description reworded and its homepage set to gitlocal.dev.
+- Dependencies: `hono` 5, `open` 11, `react-markdown` 10 and `@xterm/xterm` 6; test tools on `vitest` 5, `@vitejs/plugin-react` 6, Testing Library `react` 16 and `jest-dom` 8, `jest-axe` 11; all other dependencies updated within their major versions. `npm audit` is clean. UI on React 19; test environment on jsdom 31; type checking on TypeScript 7 (native `tsc`) for the server and UI, which is now the project standard (constitution 3.6.0). Running the UI tests needs Node.js 22.22.2+ or 24.15+; the app itself still runs on Node.js 22.0+.
+- Tests that rely on file permissions skip where permissions are not enforced (for example when run as root). Unused exported types removed.
+
 ## 0.19.2 - 2026-11-27
 
 - New positioning: GitLocal is for product managers and other builders who keep code and supporting documents (Markdown specs, Word, Excel, PowerPoint, PDF, images) in one git repository instead of splitting them across GitHub, Google Docs, and Atlassian tools ([#144](https://github.com/ehud-am/gitlocal/pull/144)).

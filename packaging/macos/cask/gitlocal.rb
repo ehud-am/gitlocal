@@ -4,8 +4,8 @@ cask "gitlocal" do
 
   url "https://github.com/ehud-am/gitlocal/releases/download/v0.9.10/GitLocal-0.9.10-macos.zip"
   name "GitLocal"
-  desc "Local viewer for code and documents in git repositories"
-  homepage "https://github.com/ehud-am/gitlocal"
+  desc "Viewer for Word, Excel, PowerPoint, PDF and code in local git repositories"
+  homepage "https://gitlocal.dev"
 
   app "GitLocal.app"
 

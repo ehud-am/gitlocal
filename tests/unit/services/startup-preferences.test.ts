@@ -12,6 +12,7 @@ import {
   writeDefaultReaderPreference,
   writeStartupFolderPreference,
 } from '../../../src/services/startup-preferences.js'
+import { permissionsIgnored } from '../../support/permissions.js'
 
 function makeGitRepoWithSubfolder(): { repoDir: string; subDir: string; cleanup: () => void } {
   const repoDir = mkdtempSync(join(tmpdir(), 'gitlocal-startup-guard-repo-'))
@@ -70,7 +71,7 @@ describe('startup preferences', () => {
     }
   })
 
-  it('reports a permission-denied reason distinctly when the remembered folder still exists but cannot be read', () => {
+  it.skipIf(permissionsIgnored)('reports a permission-denied reason distinctly when the remembered folder still exists but cannot be read', () => {
     if (process.platform === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const home = mkdtempSync(join(tmpdir(), 'gitlocal-startup-last-used-denied-'))
@@ -110,7 +111,7 @@ describe('startup preferences', () => {
     }
   })
 
-  it('treats an existing-but-unlistable directory as unreadable rather than trusting stat alone', () => {
+  it.skipIf(permissionsIgnored)('treats an existing-but-unlistable directory as unreadable rather than trusting stat alone', () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const home = mkdtempSync(join(tmpdir(), 'gitlocal-startup-unreadable-home-'))

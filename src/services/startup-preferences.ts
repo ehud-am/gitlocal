@@ -1,6 +1,7 @@
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, parse as parsePath, resolve } from 'node:path'
 import { homedir } from 'node:os'
+import { configFilePath } from './config-dir.js'
 import { classifyLocalPath } from '../git/repo.js'
 import type {
   DefaultReaderPreference,
@@ -12,11 +13,11 @@ import type {
 } from '../types.js'
 
 function defaultPreferencePath(): string {
-  return process.env.GITLOCAL_STARTUP_PREFERENCE_PATH || join(homedir(), '.gitlocal', 'startup-folder.json')
+  return process.env.GITLOCAL_STARTUP_PREFERENCE_PATH || configFilePath('startup-folder.json')
 }
 
 function defaultReaderPreferencePath(): string {
-  return process.env.GITLOCAL_DEFAULT_READER_PREFERENCE_PATH || join(homedir(), '.gitlocal', 'default-reader.json')
+  return process.env.GITLOCAL_DEFAULT_READER_PREFERENCE_PATH || configFilePath('default-reader.json')
 }
 
 const DEFAULT_READER_PREFERENCE: DefaultReaderPreference = {

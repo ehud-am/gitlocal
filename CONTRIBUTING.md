@@ -30,7 +30,7 @@ The sections below are for changing code. If you're at levels 1 to 3, you can st
 
 Requirements:
 
-- Node.js 22+
+- Node.js 22.22.2+, 24.15+ or 26+ (the UI tests need it; the published app runs on Node.js 22.0+)
 - git 2.22+
 
 Install dependencies:

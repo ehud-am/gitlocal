@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keep specs, decks and code in one git repo — GitLocal</title>
+<meta name="description" content="How a product manager can keep Markdown specs, Word documents, slide decks, spreadsheets and PDFs in the same git repository as the code, and read all of it locally with GitLocal.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://gitlocal.dev/use-cases/product-managers/">
+<link rel="icon" type="image/svg+xml" href="../../assets/site/logo.svg">
+<link rel="stylesheet" href="../../styles.css">
+<!-- vizoalica -->
+
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gitlocal.dev/use-cases/product-managers/">
+<meta property="og:site_name" content="GitLocal">
+<meta property="og:title" content="Keep specs, decks and code in one git repo — GitLocal">
+<meta property="og:description" content="How a product manager can keep Markdown specs, Word documents, slide decks, spreadsheets and PDFs in the same git repository as the code, and read all of it locally with GitLocal.">
+<meta property="og:image" content="https://gitlocal.dev/assets/site/screenshot-repo.jpg">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Keep specs, decks and code in one git repo — GitLocal">
+<meta name="twitter:description" content="How a product manager can keep Markdown specs, Word documents, slide decks, spreadsheets and PDFs in the same git repository as the code, and read all of it locally with GitLocal.">
+<meta name="twitter:image" content="https://gitlocal.dev/assets/site/screenshot-repo.jpg">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://gitlocal.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Use cases",
+          "item": "https://gitlocal.dev/use-cases/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Product managers",
+          "item": "https://gitlocal.dev/use-cases/product-managers/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "url": "https://gitlocal.dev/use-cases/product-managers/",
+      "name": "Keep specs, decks and code in one git repo",
+      "description": "How a product manager can keep Markdown specs, Word documents, slide decks, spreadsheets and PDFs in the same git repository as the code, and read all of it locally with GitLocal.",
+      "dateModified": "2026-12-12",
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "GitLocal",
+        "url": "https://gitlocal.dev/"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="../../">
+      <img src="../../assets/site/logo.svg" alt="" width="32" height="32">
+      <span>GitLocal</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="../../features/">Features</a>
+      <a href="../../install/">Install</a>
+      <a href="../../community/">Community</a>
+      <a href="../../faq/">FAQ</a>
+      <a href="https://github.com/ehud-am/gitlocal">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="topic">
+    <div class="wrap topic-wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../">Use cases</a></li><li aria-current="page">Product managers</li></ol></nav>
+      <p class="eyebrow">USE CASES</p>
+      <h1>Keep specs, decks and code in one git repo</h1>
+      <p class="lede">Put specs, decks, spreadsheets and PDFs in the same git repository as the code. GitLocal opens every one of those files in place on your machine, so you read and review them without an IDE and without copying them to Google Docs or Confluence.</p>
+      <h2>Why one repository</h2>
+      <ul class="topic-list">
+        <li><strong>One history.</strong> A spec change and the code change it asked for land in the same commit or pull request.</li>
+        <li><strong>One place for AI agents.</strong> Coding agents such as Claude Code or Codex read the specs and write code from the same folder.</li>
+        <li><strong>Branches for documents too.</strong> Try a new version of a deck or a plan on a branch, the same way engineers try code.</li>
+      </ul>
+      <h2>How it works with GitLocal</h2>
+      <ol class="steps">
+        <li>Clone the repository, or open a folder you already have: <code>npx gitlocal ~/projects/my-product</code>.</li>
+        <li>Browse the file tree. Markdown renders like GitHub; Word, Excel, PowerPoint, PDF, CSV and images open in built-in viewers.</li>
+        <li>Open the changed-files panel to see what you, a teammate or an agent changed since the last commit.</li>
+        <li>Make small text edits in place, or use the built-in terminal to commit, pull and push with your own <code>git</code>.</li>
+        <li>Select text and press Read aloud to listen to a spec or a deck&rsquo;s speaker notes with your computer&rsquo;s own voices.</li>
+      </ol>
+      <h2>What it does not do</h2>
+      <p>GitLocal is a viewer with light editing. It does not edit Word, Excel or PowerPoint files (use Office or LibreOffice for that), and it has no real-time co-editing or comment threads. Collaboration happens through git: branches, commits and pull requests.</p>
+
+      <section class="try-it" aria-labelledby="try-it-title">
+        <h2 id="try-it-title">Try it in one command</h2>
+        <div class="install-chip">
+          <code>npx gitlocal</code>
+          <button type="button" class="copy-btn" data-copy="npx gitlocal" aria-label="Copy npx command">Copy</button>
+        </div>
+        <p class="install-note">Needs Node.js 22+. <a href="../../install/">Full install guide, including the macOS app &rarr;</a></p>
+      </section>
+      <nav class="pager" aria-label="More">
+        <a class="pager-link" href="../" rel="prev"><span>&larr; Back</span><strong>All use cases</strong></a>
+        <a class="pager-link next" href="../review-ai-agent-changes/" rel="next"><span>Next &rarr;</span><strong>Review what an AI agent changed</strong></a>
+      </nav>
+    </div>
+  </article>
+
+  <section class="related">
+    <div class="wrap">
+      <h2 class="section-title">Related</h2>
+      <div class="feature-grid">
+        <a class="feature-card feature-link" href="../../features/previews/"><h3>Preview beyond code</h3><p>Built-in viewers for PDF, SVG, CSV, Word, Excel, and PowerPoint files alongside Markdown and images.</p></a>
+        <a class="feature-card feature-link" href="../../features/review/"><h3>Review what changed</h3><p>A changed-files panel for modified, deleted, untracked, generated, and local-only paths.</p></a>
+        <a class="feature-card feature-link" href="../../compare/"><h3>How GitLocal compares</h3><p>GitLocal next to GitHub&rsquo;s web viewer, VS Code, and Google Docs or Confluence.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="../../">
+          <img src="../../assets/site/logo.svg" alt="" width="24" height="24">
+          <span>GitLocal</span>
+        </a>
+        <p class="footer-note">Local-first. No accounts, no telemetry. MIT licensed.</p>
+      </div>
+      <nav class="footer-col" aria-label="Explore">
+        <h2>Explore</h2>
+        <a href="../../features/">Features</a>
+        <a href="../../use-cases/">Use cases</a>
+        <a href="../../compare/">Compare</a>
+        <a href="../../install/">Install</a>
+        <a href="../../community/">Community</a>
+        <a href="../../faq/">FAQ</a>
+      </nav>
+      <nav class="footer-col" aria-label="Features">
+        <h2>Features</h2>
+        <a href="../../features/browse/">Browse like GitHub</a>
+        <a href="../../features/search/">Search intentionally</a>
+        <a href="../../features/markdown/">Read Markdown clearly</a>
+        <a href="../../features/previews/">Preview beyond code</a>
+        <a href="../../features/review/">Review what changed</a>
+        <a href="../../features/git-state/">Understand git state</a>
+        <a href="../../features/edit/">Make small edits safely</a>
+        <a href="../../features/terminal/">Hand off to your agent</a>
+      </nav>
+      <nav class="footer-col" aria-label="Project">
+        <h2>Project</h2>
+        <a href="https://github.com/ehud-am/gitlocal">GitHub</a>
+        <a href="https://github.com/ehud-am/gitlocal/discussions">Discussions</a>
+        <a href="https://www.npmjs.com/package/gitlocal">npm</a>
+        <a href="https://github.com/ehud-am/gitlocal/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/ehud-am/gitlocal/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<script src="../../script.js"></script>
+</body>
+</html>
