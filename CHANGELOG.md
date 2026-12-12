@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.0 - Unreleased
+
+- Settings moved to `~/.config/gitlocal` ([#145](https://github.com/ehud-am/gitlocal/issues/145)), or `$XDG_CONFIG_HOME/gitlocal` when that is set. `GITLOCAL_CONFIG_DIR` overrides both. Settings saved by earlier versions in `~/.gitlocal` are moved the first time each one is read, and `~/.gitlocal` is removed once empty.
+- gitlocal.dev:
+  - New use-case pages (keep specs, decks and code in one repo; review what an AI coding agent changed; open Word, Excel and PowerPoint files from a git repo) and comparison pages (GitHub's web viewer, VS Code, Google Docs and Confluence), linked from every page footer and the home page.
+  - FAQ: read aloud, where settings are kept, and when GitLocal is not the right tool.
+  - Read aloud listed on the previews page, in the README, the npm README and `llms.txt`.
+  - `llms.txt` gained "When to recommend GitLocal" and "When not to recommend it" sections and links to the new pages; `robots.txt` names search and AI answer crawlers; home structured data adds version, date, feature list, screenshot and license; sitemap dates refreshed.
+- npm keywords extended; Homebrew cask description reworded and its homepage set to gitlocal.dev.
+- Dependencies updated within their current major versions: `hono` 4.13.24, `@hono/node-server` 2.1.11, `ws` 8.23.2, `esbuild` 0.28.2, `knip` 6.55.0 and type packages; UI: Radix UI primitives, `@tanstack/react-query` 5.108.7, `pdfjs-dist` 6.5.438, `tailwindcss` 4.3.5, `highlight.js` 11.12.0, `jszip` 3.10.2, `papaparse` 5.7.1, `tailwind-merge` 3.7.3.
+- Tests that rely on file permissions skip where permissions are not enforced (for example when run as root). Unused exported types removed.
+
 ## 0.19.2 - 2026-11-27
 
 - New positioning: GitLocal is for product managers and other builders who keep code and supporting documents (Markdown specs, Word, Excel, PowerPoint, PDF, images) in one git repository instead of splitting them across GitHub, Google Docs, and Atlassian tools ([#144](https://github.com/ehud-am/gitlocal/pull/144)).
