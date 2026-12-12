@@ -20,7 +20,17 @@
     "docs as code",
     "product management",
     "browser-based git ui",
-    "gitlocal"
+    "gitlocal",
+    "product manager",
+    "spec viewer",
+    "office viewer",
+    "word viewer",
+    "excel viewer",
+    "powerpoint viewer",
+    "ai coding agent",
+    "claude code",
+    "codex",
+    "read aloud"
   ],
   "type": "module",
   "main": "./dist/index.js",

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Open Word, Excel and PowerPoint files from a git repo — GitLocal</title>
+<meta name="description" content="GitHub’s web viewer offers a download for .docx, .xlsx and .pptx files. GitLocal renders Word, Excel and PowerPoint files from a local git repository in the browser, read-only and offline.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://gitlocal.dev/use-cases/office-files-in-git/">
+<link rel="icon" type="image/svg+xml" href="../../assets/site/logo.svg">
+<link rel="stylesheet" href="../../styles.css">
+<!-- vizoalica -->
+
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gitlocal.dev/use-cases/office-files-in-git/">
+<meta property="og:site_name" content="GitLocal">
+<meta property="og:title" content="Open Word, Excel and PowerPoint files from a git repo — GitLocal">
+<meta property="og:description" content="GitHub’s web viewer offers a download for .docx, .xlsx and .pptx files. GitLocal renders Word, Excel and PowerPoint files from a local git repository in the browser, read-only and offline.">
+<meta property="og:image" content="https://gitlocal.dev/assets/site/screenshot-repo.jpg">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Open Word, Excel and PowerPoint files from a git repo — GitLocal">
+<meta name="twitter:description" content="GitHub’s web viewer offers a download for .docx, .xlsx and .pptx files. GitLocal renders Word, Excel and PowerPoint files from a local git repository in the browser, read-only and offline.">
+<meta name="twitter:image" content="https://gitlocal.dev/assets/site/screenshot-repo.jpg">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://gitlocal.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Use cases",
+          "item": "https://gitlocal.dev/use-cases/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Office files in git",
+          "item": "https://gitlocal.dev/use-cases/office-files-in-git/"
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "url": "https://gitlocal.dev/use-cases/office-files-in-git/",
+      "name": "Open Word, Excel and PowerPoint files from a git repo",
+      "description": "GitHub’s web viewer offers a download for .docx, .xlsx and .pptx files. GitLocal renders Word, Excel and PowerPoint files from a local git repository in the browser, read-only and offline.",
+      "dateModified": "2026-12-12",
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "GitLocal",
+        "url": "https://gitlocal.dev/"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="../../">
+      <img src="../../assets/site/logo.svg" alt="" width="32" height="32">
+      <span>GitLocal</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="../../features/">Features</a>
+      <a href="../../install/">Install</a>
+      <a href="../../community/">Community</a>
+      <a href="../../faq/">FAQ</a>
+      <a href="https://github.com/ehud-am/gitlocal">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <article class="topic">
+    <div class="wrap topic-wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../">Use cases</a></li><li aria-current="page">Office files in git</li></ol></nav>
+      <p class="eyebrow">USE CASES</p>
+      <h1>Open Word, Excel and PowerPoint files from a git repo</h1>
+      <p class="lede">GitHub&rsquo;s web file viewer shows Word, Excel and PowerPoint files as a download link. GitLocal renders them from your local clone in the browser: Word as pages, Excel as sheet tabs with charts, PowerPoint as scrolling slides with speaker notes. Nothing is uploaded.</p>
+      <h2>What renders</h2>
+      <ul class="topic-list">
+        <li><strong>Word (<code>.docx</code>, <code>.docm</code>, <code>.dotx</code>).</strong> Pages with the document&rsquo;s page size, margins, headers and footers; headings, lists, tables, pictures, links, footnotes and reviewer comments.</li>
+        <li><strong>Excel (<code>.xlsx</code>, <code>.xls</code>).</strong> A tab per sheet with the values Excel last saved, and the sheet&rsquo;s charts. Formulas are never recalculated.</li>
+        <li><strong>PowerPoint (<code>.pptx</code>).</strong> Slides with layouts, themes, shapes, tables, charts and images, speaker notes inline, zoom, and links between slides.</li>
+        <li><strong>Also:</strong> PDF, CSV, SVG, HTML, JSON, Markdown and images.</li>
+      </ul>
+      <h2>Limits</h2>
+      <p>Office previews are read-only and best-effort rather than pixel-perfect. Old binary <code>.doc</code> and <code>.ppt</code> files are not previewed. See <a href="../../features/previews/">Preview beyond code</a> for the full list.</p>
+      <h2>Tip: diffs for Office files</h2>
+      <p>Git stores Office files as binary, so line-by-line diffs don&rsquo;t apply. Keep the text that changes most (requirements, decisions) in Markdown next to the deck or document, and let the Office file carry the formatted version.</p>
+
+      <section class="try-it" aria-labelledby="try-it-title">
+        <h2 id="try-it-title">Try it in one command</h2>
+        <div class="install-chip">
+          <code>npx gitlocal</code>
+          <button type="button" class="copy-btn" data-copy="npx gitlocal" aria-label="Copy npx command">Copy</button>
+        </div>
+        <p class="install-note">Needs Node.js 22+. <a href="../../install/">Full install guide, including the macOS app &rarr;</a></p>
+      </section>
+      <nav class="pager" aria-label="More">
+        <a class="pager-link" href="../review-ai-agent-changes/" rel="prev"><span>&larr; Previous</span><strong>Review what an AI agent changed</strong></a>
+        <a class="pager-link next" href="../../features/" rel="next"><span>Next &rarr;</span><strong>All features</strong></a>
+      </nav>
+    </div>
+  </article>
+
+  <section class="related">
+    <div class="wrap">
+      <h2 class="section-title">Related</h2>
+      <div class="feature-grid">
+        <a class="feature-card feature-link" href="../../features/previews/"><h3>Preview beyond code</h3><p>Built-in viewers for PDF, SVG, CSV, Word, Excel, and PowerPoint files alongside Markdown and images.</p></a>
+        <a class="feature-card feature-link" href="../../features/review/"><h3>Review what changed</h3><p>A changed-files panel for modified, deleted, untracked, generated, and local-only paths.</p></a>
+        <a class="feature-card feature-link" href="../../compare/"><h3>How GitLocal compares</h3><p>GitLocal next to GitHub&rsquo;s web viewer, VS Code, and Google Docs or Confluence.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="../../">
+          <img src="../../assets/site/logo.svg" alt="" width="24" height="24">
+          <span>GitLocal</span>
+        </a>
+        <p class="footer-note">Local-first. No accounts, no telemetry. MIT licensed.</p>
+      </div>
+      <nav class="footer-col" aria-label="Explore">
+        <h2>Explore</h2>
+        <a href="../../features/">Features</a>
+        <a href="../../use-cases/">Use cases</a>
+        <a href="../../compare/">Compare</a>
+        <a href="../../install/">Install</a>
+        <a href="../../community/">Community</a>
+        <a href="../../faq/">FAQ</a>
+      </nav>
+      <nav class="footer-col" aria-label="Features">
+        <h2>Features</h2>
+        <a href="../../features/browse/">Browse like GitHub</a>
+        <a href="../../features/search/">Search intentionally</a>
+        <a href="../../features/markdown/">Read Markdown clearly</a>
+        <a href="../../features/previews/">Preview beyond code</a>
+        <a href="../../features/review/">Review what changed</a>
+        <a href="../../features/git-state/">Understand git state</a>
+        <a href="../../features/edit/">Make small edits safely</a>
+        <a href="../../features/terminal/">Hand off to your agent</a>
+      </nav>
+      <nav class="footer-col" aria-label="Project">
+        <h2>Project</h2>
+        <a href="https://github.com/ehud-am/gitlocal">GitHub</a>
+        <a href="https://github.com/ehud-am/gitlocal/discussions">Discussions</a>
+        <a href="https://www.npmjs.com/package/gitlocal">npm</a>
+        <a href="https://github.com/ehud-am/gitlocal/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/ehud-am/gitlocal/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<script src="../../script.js"></script>
+</body>
+</html>

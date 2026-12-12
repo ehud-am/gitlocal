@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
 
-**Website:** [gitlocal.dev](https://gitlocal.dev) — screenshots, feature overview, and one-line install.
+**Website:** [gitlocal.dev](https://gitlocal.dev) — screenshots, feature overview, [use cases](https://gitlocal.dev/use-cases/), [comparisons](https://gitlocal.dev/compare/), and one-line install.
 
 **Community:** got an idea, a question, or a rough edge? [Start a discussion](https://github.com/ehud-am/gitlocal/discussions) or [open an issue](https://github.com/ehud-am/gitlocal/issues/new/choose). GitLocal is built in the open, and [your input shapes it](#help-shape-gitlocal).
 
@@ -122,6 +122,7 @@ Use the macOS app beta if you are on a Mac and want a normal app experience with
 ## What GitLocal Helps With
 
 - **Open documents next to code** with built-in Word (`.docx`), Excel (`.xlsx`/`.xls`), PowerPoint (`.pptx`), PDF, CSV, SVG, and HTML viewers alongside Markdown, JSON, and images. These are files GitHub's web UI often can't render inline and offers only as a raw download.
+- **Listen with read aloud**: the open preview, or the text you select, is read one sentence at a time with the sentence highlighted (Markdown, Word, PowerPoint slides and notes, PDF, Excel, CSV, text). macOS uses its system voices through the built-in `say` command; other systems use the browser's on-device voices. Nothing leaves the machine.
 - **Browse local projects** with a lazy-loading, keyboard-navigable file tree (arrow keys, Enter/Space) for regular folders and git repositories.
 - **Keep several files open in tabs**, like a code editor: opening a file adds a tab next to a folder tab, and closing the last file tab returns to the folder view. Open tabs survive a reload.
 - **Read Markdown clearly** in the normal repository viewer with GitHub-like rendering, relative links, heading anchors, rendered find highlights, and share/copy actions.
@@ -136,6 +137,8 @@ Use the macOS app beta if you are on a Mac and want a normal app experience with
 - **Use an integrated terminal** docked to the right, left, or bottom of the window (your choice is remembered), discoverable via a header button or the `Ctrl+\`` shortcut (matching VS Code), with drag/keyboard-resizable size and cross-page session persistence. Every tab is a plain shell, so run `claude`, `codex`, or anything else you like. Copy and paste with Cmd+C / Cmd+V on macOS or Ctrl+Shift+C / Ctrl+Shift+V on Windows and Linux; the terminal reconnects on its own after the computer sleeps.
 - **Share rendered Markdown** through print, Save as PDF, local email/share flows, copy, and download fallbacks.
 - **Stay local-first** because browsing, editing, and git actions run against your local filesystem and installed `git`; there are no accounts or telemetry.
+
+Settings (last used folder, terminal position, read-aloud voice) are kept in `~/.config/gitlocal`, or `$XDG_CONFIG_HOME/gitlocal` when that is set; `GITLOCAL_CONFIG_DIR` overrides both. Settings from versions before 0.20.0 in `~/.gitlocal` move there automatically.
 
 GitLocal supports light and dark themes. The macOS app also supports native menu and keyboard shortcuts for standard editing commands, preview-scoped Find, panel-scoped Select All, and Refresh.
 

@@ -78,6 +78,14 @@ describe('gitlocal.dev multi-page site', () => {
         '/features/git-state/',
         '/features/edit/',
         '/features/terminal/',
+        '/use-cases/',
+        '/use-cases/product-managers/',
+        '/use-cases/review-ai-agent-changes/',
+        '/use-cases/office-files-in-git/',
+        '/compare/',
+        '/compare/github-web/',
+        '/compare/vs-code/',
+        '/compare/google-docs-confluence/',
       ]),
     )
   })
@@ -169,6 +177,50 @@ describe('gitlocal.dev multi-page site', () => {
     const ld = JSON.parse(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(faq.html)![1]!)
     const questions = (ld['@graph'] as Array<{ '@type': string; mainEntity?: unknown[] }>).find((n) => n['@type'] === 'FAQPage')!
     expect(questions.mainEntity!.length).toBe(faq.html.match(/class="faq-item"/g)?.length)
+  })
+
+  it('reaches every use-case and comparison page from its hub and from the home page footer', () => {
+    for (const section of ['use-cases', 'compare']) {
+      const hub = byRoute.get(`/${section}/`)!
+      const children = indexable.filter((p) => p.route.startsWith(`/${section}/`) && p.route !== `/${section}/`)
+      expect(children.length, section).toBe(3)
+      for (const c of children) {
+        expect(hub.html, `${section} hub -> ${c.route}`).toContain(`href="..${c.route}"`)
+        expect(c.html, `${c.route} breadcrumb`).toContain('class="breadcrumb"')
+      }
+      expect(byRoute.get('/')!.html, `home footer -> ${section}`).toContain(`href="${section}/"`)
+    }
+  })
+
+  it('keeps the home page structured data in step with the released version', () => {
+    const pkg = JSON.parse(readFileSync(resolve(docsDir, '..', 'package.json'), 'utf-8')) as { version: string }
+    const home = byRoute.get('/')!
+    const ld = JSON.parse(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(home.html)![1]!)
+    const app = (ld['@graph'] as Array<Record<string, unknown>>).find((n) => n['@type'] === 'SoftwareApplication')!
+    expect(app.softwareVersion).toBe(pkg.version)
+    expect(app.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('dates every sitemap entry no earlier than the newest structured-data change', () => {
+    const sitemap = readFileSync(join(docsDir, 'sitemap.xml'), 'utf-8')
+    const entries = [...sitemap.matchAll(/<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>\s*<\/url>/g)]
+    expect(entries.length).toBe(indexable.length)
+    const newest = Math.max(
+      ...pages.flatMap((p) => [...p.html.matchAll(/"dateModified": "([^"]+)"/g)].map((m) => Date.parse(m[1]!))),
+    )
+    for (const [, loc, lastmod] of entries) {
+      expect(Date.parse(lastmod!), `${loc} lastmod`).toBeGreaterThanOrEqual(newest)
+    }
+  })
+
+  it('links only to real gitlocal.dev pages from llms.txt, and allows crawling in robots.txt', () => {
+    const llms = readFileSync(join(docsDir, 'llms.txt'), 'utf-8')
+    for (const [, path] of llms.matchAll(/\(https:\/\/gitlocal\.dev(\/[^)]*)\)/g)) {
+      expect(byRoute.has(path!), `llms.txt -> ${path}`).toBe(true)
+    }
+    const robots = readFileSync(join(docsDir, 'robots.txt'), 'utf-8')
+    expect(robots).not.toMatch(/^Disallow:\s*\/\s*$/m)
+    expect(robots).toContain('Sitemap: https://gitlocal.dev/sitemap.xml')
   })
 
   it('keeps old home-page anchors working: #features, #install, #community stay on home; #faq redirects', () => {

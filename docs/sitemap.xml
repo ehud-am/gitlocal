@@ -2,54 +2,86 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://gitlocal.dev/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/browse/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/search/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/markdown/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/previews/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/review/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/git-state/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/edit/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/features/terminal/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/install/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/community/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://gitlocal.dev/faq/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/use-cases/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/use-cases/product-managers/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/use-cases/review-ai-agent-changes/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/use-cases/office-files-in-git/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/compare/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/compare/github-web/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/compare/vs-code/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://gitlocal.dev/compare/google-docs-confluence/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
 </urlset>

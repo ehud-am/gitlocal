@@ -113,6 +113,30 @@
         },
         {
           "@type": "Question",
+          "name": "Can GitLocal read documents aloud?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Read aloud reads the open preview, or the text you select, one sentence at a time and highlights the sentence being read. It works for Markdown, Word, PowerPoint slides and speaker notes, PDF, Excel, CSV and text. On macOS it uses the system voices, including Premium and Enhanced voices; on other systems it uses the browser's on-device voices. Nothing is sent off the machine."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where does GitLocal keep its settings?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In ~/.config/gitlocal, or $XDG_CONFIG_HOME/gitlocal when that is set. Set GITLOCAL_CONFIG_DIR to use another folder. Settings saved by versions before 0.20.0 in ~/.gitlocal are moved there automatically."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "When is GitLocal not the right tool?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "When you need to edit Word, Excel or PowerPoint files (GitLocal previews them read-only), real-time co-editing and comment threads (use Google Docs, Confluence or Office), pull request reviews and sharing (use GitHub or your git host), or a full code editor with debugging (use an IDE such as VS Code)."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "How can I suggest a feature or contribute?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -194,6 +218,20 @@
           <p class="faq-more"><a href="../features/previews/">About file previews &rarr;</a></p>
         </article>
         <article class="faq-item">
+          <h3>Can GitLocal read documents aloud?</h3>
+          <p>Yes. Read aloud reads the open preview, or the text you select, one sentence at a time and highlights the sentence being read. It works for Markdown, Word, PowerPoint slides and speaker notes, PDF, Excel, CSV and text. On macOS it uses the system voices, including Premium and Enhanced voices; on other systems it uses the browser&rsquo;s on-device voices. Nothing is sent off the machine.</p>
+          <p class="faq-more"><a href="../features/previews/">About file previews &rarr;</a></p>
+        </article>
+        <article class="faq-item">
+          <h3>Where does GitLocal keep its settings?</h3>
+          <p>In <code>~/.config/gitlocal</code>, or <code>$XDG_CONFIG_HOME/gitlocal</code> when that is set. Set <code>GITLOCAL_CONFIG_DIR</code> to use another folder. Settings saved by versions before 0.20.0 in <code>~/.gitlocal</code> are moved there automatically.</p>
+        </article>
+        <article class="faq-item">
+          <h3>When is GitLocal not the right tool?</h3>
+          <p>When you need to edit Word, Excel or PowerPoint files (GitLocal previews them read-only), real-time co-editing and comment threads (use Google Docs, Confluence or Office), pull request reviews and sharing (use GitHub or your git host), or a full code editor with debugging (use an IDE such as VS Code).</p>
+          <p class="faq-more"><a href="../compare/">How GitLocal compares &rarr;</a></p>
+        </article>
+        <article class="faq-item">
           <h3>How can I suggest a feature or contribute?</h3>
           <p>GitLocal is built in the open on GitHub. Share ideas and questions in <a href="https://github.com/ehud-am/gitlocal/discussions">Discussions</a>, report bugs by <a href="https://github.com/ehud-am/gitlocal/issues/new/choose">opening an issue</a>, or help build it by picking up an issue or proposing a change &mdash; see <a href="https://github.com/ehud-am/gitlocal/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. You don't need to write code to take part, and using an AI coding tool to write a change is welcome. Participating needs a free GitHub account; using GitLocal does not.</p>
           <p class="faq-more"><a href="../community/">More ways to take part &rarr;</a></p>
@@ -217,6 +255,8 @@
       <nav class="footer-col" aria-label="Explore">
         <h2>Explore</h2>
         <a href="../features/">Features</a>
+        <a href="../use-cases/">Use cases</a>
+        <a href="../compare/">Compare</a>
         <a href="../install/">Install</a>
         <a href="../community/">Community</a>
         <a href="../faq/">FAQ</a>
