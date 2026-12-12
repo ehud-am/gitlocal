@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 
 if (!navigator.clipboard) {
   Object.defineProperty(navigator, 'clipboard', {
