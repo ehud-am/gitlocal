@@ -78,6 +78,8 @@ npm run build # Build server + UI bundles
 npm run verify # Run tests, builds, and dependency audits
 ```
 
+Every release reviews open Dependabot alerts and pull requests (constitution Principle X): apply the supported package updates on the release branch, and list each update left out, with its reason, in the release review. If Dependabot alerts cannot be read, run `npm audit` and `npm outdated` in the root and `ui/` instead and ask the maintainer for the alert list.
+
 ## Code Style
 
 TypeScript 5.x + Node.js 22+: follow standard conventions. Use `.js` extensions on all imports (NodeNext module resolution). Keep product server, CLI, and UI behavior in the existing TypeScript/React stack. Swift is permitted only for the scoped macOS native wrapper under `native/macos/`, and shell/Ruby packaging files are permitted only for Homebrew/macOS release automation under `packaging/macos/` and `.github/workflows/`.

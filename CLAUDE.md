@@ -33,7 +33,7 @@ npm run lint  # tsc --noEmit type check
 npm run build # Build server + UI bundles
 ```
 
-Releases (constitution Principle IX): start one only after the maintainer approves that specific version in chat; then run it yourself, with no GitHub action needed from the maintainer. `.github/workflows/publish.yml` runs on a `vX.Y.Z` tag push or on `workflow_dispatch` from `main`. The manual run tags the head of `main` as `v<package.json version>` (fails if that tag exists elsewhere) and publishes in the same run, so a release can be started through the GitHub API (e.g. the GitHub MCP `actions_run_trigger` `run_workflow`) without pushing a tag. Bump the version and merge first.
+Releases (constitution Principle IX): start one only after the maintainer approves that specific version in chat; then run it yourself, with no GitHub action needed from the maintainer. `.github/workflows/publish.yml` runs on a `vX.Y.Z` tag push or on `workflow_dispatch` from `main`. The manual run tags the head of `main` as `v<package.json version>` (fails if that tag exists elsewhere) and publishes in the same run, so a release can be started through the GitHub API (e.g. the GitHub MCP `actions_run_trigger` `run_workflow`) without pushing a tag. Bump the version and merge first. Every release also reviews open Dependabot alerts and PRs (Principle X): apply the supported updates on the release branch, and list each one left out, with its reason, in the release review. If the session cannot read Dependabot alerts (the integration token gets HTTP 403), run `npm audit` and `npm outdated` in the root and `ui/` instead and ask the maintainer for the alert list.
 
 ## Product Direction
 

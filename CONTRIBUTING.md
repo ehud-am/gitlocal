@@ -89,6 +89,7 @@ Release work must follow the constitution:
 - changelog updated;
 - README reviewed;
 - full verification passing;
+- open Dependabot alerts and pull requests reviewed, supported package updates applied, and any update left out listed with its reason in the release review;
 - contrarian QA review completed before release finalization.
 
 Until the project declares general availability, release versions must stay in the `0.x.y` range.
