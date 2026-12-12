@@ -60,6 +60,35 @@ jobs:
           fi
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
+      # This repository uses immutable releases: once a GitHub release is published, no asset can
+      # be added. A release published by hand (for example from the GitHub "Draft a new release"
+      # page) therefore can never get the macOS zip, and the Homebrew cask would point at a missing
+      # file. Stop before anything is published, so the version can be bumped instead.
+      - name: Check for an existing GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if ! RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>/dev/null)"; then
+            echo "No GitHub release for ${RELEASE_TAG} yet; the publish-homebrew job creates it with the macOS app attached."
+            exit 0
+          fi
+
+          VERSION="${RELEASE_TAG#v}"
+          IMMUTABLE="$(jq -r '.immutable // false' <<< "${RELEASE_JSON}")"
+          DRAFT="$(jq -r '.draft' <<< "${RELEASE_JSON}")"
+          HAS_ZIP="$(jq -r --arg name "GitLocal-${VERSION}-macos.zip" '[.assets[].name] | index($name) != null' <<< "${RELEASE_JSON}")"
+
+          if [[ "${DRAFT}" != "true" && "${IMMUTABLE}" == "true" && "${HAS_ZIP}" != "true" ]]; then
+            {
+              echo "GitHub release ${RELEASE_TAG} is already published and immutable, without GitLocal-${VERSION}-macos.zip."
+              echo "Assets cannot be added to it, so the macOS app and Homebrew cask cannot be published for ${VERSION}."
+              echo "Do not create releases by hand: bump package.json to the next version and start this workflow from main."
+            } >&2
+            exit 1
+          fi
+          echo "GitHub release ${RELEASE_TAG} exists (draft=${DRAFT}, immutable=${IMMUTABLE}, macOS zip attached=${HAS_ZIP}); continuing."
+
   publish-npm:
     needs: prepare-release
     runs-on: ubuntu-latest
@@ -109,7 +138,13 @@ jobs:
         run: npm run verify
 
       - name: Publish package to npm
-        run: npm publish --access public
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          if npm view "gitlocal@${VERSION}" version >/dev/null 2>&1; then
+            echo "gitlocal@${VERSION} is already on npm; skipping publish (rerun)."
+            exit 0
+          fi
+          npm publish --access public
         env:
           # The prepack hook fills the npm README's view-counting pixel from these public
           # values (packaging/npm/readme-pixel.mjs); without them the block stays empty.
@@ -186,8 +221,31 @@ jobs:
         run: |
           ARTIFACT="${{ steps.cask.outputs.artifact }}"
 
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "Release ${RELEASE_TAG} already exists; ensuring the macOS artifact is attached (idempotent rerun)."
+          if RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" 2>/dev/null)"; then
+            ZIP_NAME="$(basename "${ARTIFACT}")"
+            IMMUTABLE="$(jq -r '.immutable // false' <<< "${RELEASE_JSON}")"
+            DRAFT="$(jq -r '.draft' <<< "${RELEASE_JSON}")"
+            HAS_ZIP="$(jq -r --arg name "${ZIP_NAME}" '[.assets[].name] | index($name) != null' <<< "${RELEASE_JSON}")"
+
+            if [[ "${DRAFT}" != "true" && "${IMMUTABLE}" == "true" ]]; then
+              if [[ "${HAS_ZIP}" == "true" ]]; then
+                # A rebuilt zip differs byte for byte, so the cask must use the checksum of the file
+                # already attached to the release.
+                gh release download "${RELEASE_TAG}" --pattern "${ZIP_NAME}.sha256" --dir released --clobber
+                RELEASED_SHA="$(awk '{print $1}' "released/${ZIP_NAME}.sha256")"
+                packaging/macos/cask/update-cask.sh \
+                  --version "${{ needs.publish-npm.outputs.version }}" \
+                  --url "${{ steps.cask.outputs.url }}" \
+                  --sha256 "${RELEASED_SHA}"
+                packaging/macos/cask/validate-cask.sh packaging/macos/cask/gitlocal.rb
+                echo "Release ${RELEASE_TAG} is immutable and already has ${ZIP_NAME}; cask uses its checksum (rerun)."
+                exit 0
+              fi
+              echo "Release ${RELEASE_TAG} is published and immutable without ${ZIP_NAME}; assets cannot be added. Bump the version and release again." >&2
+              exit 1
+            fi
+
+            echo "Release ${RELEASE_TAG} already exists and accepts assets; attaching the macOS artifact (idempotent rerun)."
             gh release upload "${RELEASE_TAG}" "${ARTIFACT}" "${ARTIFACT}.sha256" --clobber
           else
             gh release create "${RELEASE_TAG}" \
