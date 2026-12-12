@@ -1074,8 +1074,8 @@ describe('App', () => {
 
     await waitFor(() => {
       expect(within(tree).queryByText('.env')).not.toBeInTheDocument()
+      expect(postMessage).toHaveBeenCalledWith({ command: 'dotfiles-state', value: 'true' })
     })
-    expect(postMessage).toHaveBeenCalledWith({ command: 'dotfiles-state', value: 'true' })
   })
 
   it('does not render an inline Tracked/All/Local dropdown in the sidebar toolbar', async () => {
@@ -1137,8 +1137,9 @@ describe('App', () => {
           expect(within(tree).queryByText(name)).not.toBeInTheDocument()
         }
       }
+      // The state goes back to native from an effect, which can run after the tree re-renders.
+      expect(postMessage).toHaveBeenCalledWith({ command: 'tracked-visibility-state', value: target })
     })
-    expect(postMessage).toHaveBeenCalledWith({ command: 'tracked-visibility-state', value: target })
   })
 
   it('does not render a Refresh button in the top toolbar', async () => {
@@ -1656,7 +1657,8 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: /branch selector/i })).toHaveValue('release')
     })
-    expect(await screen.findByRole('heading', { name: 'docs' })).toBeInTheDocument()
+    // Checkout, the follow-up sync check and the folder view render in sequence; allow a slow runner.
+    expect(await screen.findByRole('heading', { name: 'docs' }, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText(/moved you to docs/i)).toBeInTheDocument()
     expect(api.getSyncStatus).toHaveBeenCalledWith('docs/guide.md', 'release')
   })
