@@ -725,8 +725,8 @@ describe('App branch coverage', () => {
 
     await waitFor(() => {
       expect(api.getDefaultReaderPreference).toHaveBeenCalled()
+      expect(screen.queryByRole('region', { name: /default markdown reader setup/i })).not.toBeInTheDocument()
     })
-    expect(screen.queryByRole('region', { name: /default markdown reader setup/i })).not.toBeInTheDocument()
   })
 
   it('records a failed default-reader setup request when the native bridge is unavailable', async () => {

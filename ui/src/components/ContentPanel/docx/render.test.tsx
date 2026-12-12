@@ -85,7 +85,7 @@ describe('BlocksView', () => {
     expect(screen.getByText('a)').style.paddingRight).toBe('')
     const empty = document.querySelector('[data-docx-anchor="only"]')?.parentElement as HTMLElement
     expect(empty.textContent).toBe('​')
-    expect(screen.getByText('Item').closest('.docx-paragraph')).toHaveStyle({ lineHeight: '14pt' })
+    expect((screen.getByText('Item').closest('.docx-paragraph') as HTMLElement).style.lineHeight).toBe('14pt')
   })
 
   it('renders links: web links open outside, anchors jump inside the viewer', () => {
