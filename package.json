@@ -62,20 +62,20 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
-    "hono": "^4.13.16",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.24",
     "node-pty": "^1.1.0",
     "open": "^10.1.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
-    "@emnapi/core": "^1.9.1",
-    "@emnapi/runtime": "^1.9.1",
-    "@types/node": "^22.0.0",
-    "@types/ws": "^8.18.1",
+    "@emnapi/core": "^1.11.3",
+    "@emnapi/runtime": "^1.11.3",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^4.1.12",
-    "esbuild": "^0.28.1",
-    "knip": "^6.32.2",
+    "esbuild": "^0.28.2",
+    "knip": "^6.55.0",
     "typescript": "^5.8.3",
     "vitest": "^4.1.12"
   },
