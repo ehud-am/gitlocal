@@ -1370,7 +1370,7 @@ export default function App() {
   }
 
   async function handleBranchChange(nextBranch: string): Promise<void> {
-    if (nextBranch === currentBranch) return
+    if (!nextBranch || nextBranch === currentBranch) return
     if (!confirmDiscardChanges()) return
 
     setBranchSwitchPending(true)

@@ -159,6 +159,17 @@ async function selectTrackedVisibility(name: RegExp) {
   fireEvent.click(await screen.findByRole('menuitemradio', { name }))
 }
 
+// The branch selector renders before the branch list arrives; choosing a value that has no
+// option yet would change it to "". Wait for the option, as a person would.
+async function chooseBranch(value: string): Promise<void> {
+  const select = await screen.findByRole('combobox', { name: /branch selector/i })
+  await waitFor(() => {
+    expect(select).toBeEnabled()
+    expect([...select.querySelectorAll('option')].some((option) => option.value === value)).toBe(true)
+  })
+  fireEvent.change(select, { target: { value } })
+}
+
 describe('App', () => {
   const getItem = vi.fn()
   const setItem = vi.fn()
@@ -544,7 +555,8 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByText('Path does not exist: /tmp/repo/missing.md')).toBeInTheDocument()
+    // Shown in the status banner and in the empty file view.
+    expect((await screen.findAllByText('Path does not exist: /tmp/repo/missing.md')).length).toBeGreaterThan(0)
     await waitFor(() => {
       expect(api.getFile).not.toHaveBeenCalledWith('README.md', 'main', false)
     })
@@ -1562,7 +1574,10 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByRole('combobox', { name: /branch selector/i })).toHaveValue('main')
+    const select = await screen.findByRole('combobox', { name: /branch selector/i })
+    await waitFor(() => {
+      expect(select).toHaveValue('main')
+    })
   })
 
   it('switches to a remote-tracking branch and reconciles a missing selected path after checkout', async () => {
@@ -1631,9 +1646,7 @@ describe('App', () => {
 
     renderWithClient()
 
-    fireEvent.change(await screen.findByRole('combobox', { name: /branch selector/i }), {
-      target: { value: 'origin/release' },
-    })
+    await chooseBranch('origin/release')
 
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: /branch selector/i })).toHaveValue('release')
@@ -1693,9 +1706,7 @@ describe('App', () => {
 
     renderWithClient()
 
-    fireEvent.change(await screen.findByRole('combobox', { name: /branch selector/i }), {
-      target: { value: 'feature' },
-    })
+    await chooseBranch('feature')
 
     expect(await screen.findByRole('heading', { name: /switch branches/i })).toBeInTheDocument()
     expect(screen.getByDisplayValue('WIP before switching to feature')).toBeInTheDocument()
