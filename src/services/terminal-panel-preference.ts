@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { homedir } from 'node:os'
+import { configFilePath } from './config-dir.js'
 import type { TerminalDockPosition, TerminalPanelPreference } from '../types.js'
 
 const VALID_DOCK_POSITIONS: readonly TerminalDockPosition[] = ['bottom', 'left', 'right']
@@ -12,7 +12,7 @@ export function isValidDockPosition(value: unknown): value is TerminalDockPositi
 }
 
 function defaultPreferencePath(): string {
-  return process.env.GITLOCAL_TERMINAL_PANEL_PREFERENCE_PATH || join(homedir(), '.gitlocal', 'terminal-panel-preference.json')
+  return process.env.GITLOCAL_TERMINAL_PANEL_PREFERENCE_PATH || configFilePath('terminal-panel-preference.json')
 }
 
 // Missing, corrupt, or unreadable is always "no preference set" rather than an error, matching
