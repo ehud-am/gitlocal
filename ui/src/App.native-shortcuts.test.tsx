@@ -10,7 +10,9 @@ vi.mock('./services/viewerState', () => ({
   readViewerState: () => readViewerState(),
   writeViewerState: (...args: unknown[]) => writeViewerState(...args),
   readRecentItems: () => [],
-  rememberRecentItem: vi.fn((item) => item),
+  currentHistoryIndex: () => 0,
+  pushViewerHistoryEntry: () => 1,
+  rememberRecentItem: vi.fn((item) => [item]),
   rememberRecentChangedItems: vi.fn((items) => items),
   readDefaultReaderPromptPreference: () => ({ status: 'not-asked', askedAt: '' }),
   writeDefaultReaderPromptPreference: vi.fn((preference) => preference),
@@ -46,14 +48,9 @@ vi.mock('./components/Search/SearchPanel', () => ({
   default: () => <div data-testid="search-panel" />,
 }))
 
-vi.mock('./components/AppFooter', () => ({
-  default: ({ version }: { version: string }) => <footer>{version}</footer>,
-}))
-
 vi.mock('./components/AppDialogs', () => ({
   FolderDeleteDialog: () => null,
   GitIdentityDialog: () => null,
-  RepoBoundaryDialog: () => null,
 }))
 
 vi.mock('./components/Picker/PickerPage', () => ({

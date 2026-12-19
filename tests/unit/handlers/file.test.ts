@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { testClient } from 'hono/testing'
@@ -81,6 +81,20 @@ describe('treeHandler', () => {
     const names = body.map((n: { name: string }) => n.name)
     expect(names).toContain('src')
     expect(names).toContain('README.md')
+  })
+
+  it('adds size and modification time to working-tree entries, and skips entries that vanish', async () => {
+    const { withEntryStats } = await import('../../../src/git/repo.js')
+    const nodes = withEntryStats(dir, [
+      { name: 'README.md', path: 'README.md', type: 'file', localOnly: false },
+      { name: 'src', path: 'src', type: 'dir', localOnly: false },
+      { name: 'gone.txt', path: 'gone.txt', type: 'file', localOnly: false },
+    ])
+    expect(nodes[0]).toMatchObject({ size: expect.any(Number), modifiedAt: expect.any(String) })
+    expect(nodes[1].size).toBeUndefined()
+    expect(nodes[1].modifiedAt).toEqual(expect.any(String))
+    expect(nodes[2]).toEqual({ name: 'gone.txt', path: 'gone.txt', type: 'file', localOnly: false })
+    expect(withEntryStats(join(dir, '..'), [{ name: basename(dir), path: basename(dir), type: 'dir', localOnly: true }])[0].gitRepository).toBe(true)
   })
 
   it('uses default path and branch when params are absent', async () => {

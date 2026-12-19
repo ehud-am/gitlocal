@@ -64,8 +64,10 @@ gitlocal .
 GitLocal starts a local server, opens your default browser, and prints the local URL:
 
 ```text
-gitlocal listening on http://localhost:54321
+gitlocal listening on http://127.0.0.1:4417
 ```
+
+GitLocal uses port 4417 when it is free, so the browser keeps your theme and recent files between runs; set `GITLOCAL_PORT` to choose another port. When the port is taken (for example by a second GitLocal), it picks any free one.
 
 Keep that terminal window open while you use GitLocal. Press **Ctrl+C** when you want to stop it.
 
@@ -125,7 +127,7 @@ Use the macOS app beta if you are on a Mac and want a normal app experience with
 
 - **Open documents next to code** with built-in Word (`.docx`), Excel (`.xlsx`/`.xls`), PowerPoint (`.pptx`), PDF, CSV, SVG, and HTML viewers alongside Markdown, JSON, and images. These are files GitHub's web UI often can't render inline and offers only as a raw download.
 - **Listen with read aloud**: the open preview, or the text you select, is read one sentence at a time with the sentence highlighted (Markdown, Word, PowerPoint slides and notes, PDF, Excel, CSV, text). macOS uses its system voices through the built-in `say` command; other systems use the browser's on-device voices. Nothing leaves the machine.
-- **Browse local projects** with a lazy-loading, keyboard-navigable file tree (arrow keys, Enter/Space) for regular folders and git repositories.
+- **Browse local projects like in Finder**: a path bar from the filesystem root to the current item, Back/Forward (browser Back, Alt+Left/Right, Cmd+[ / Cmd+] in the macOS app), Cmd/Ctrl+Up for the enclosing folder, and a folder list with Date Modified, Size and Kind columns where a click selects, arrow keys move, and a double click or Enter opens. Folders and Git repositories behave the same way; a repository is marked "Git" and moving in or out of one needs no confirmation. The keyboard-navigable sidebar tree works alongside it.
 - **Keep several files open in tabs**, like a code editor: opening a file adds a tab next to a folder tab, and closing the last file tab returns to the folder view. Open tabs survive a reload.
 - **Read Markdown clearly** in the normal repository viewer with GitHub-like rendering, relative links, heading anchors, rendered find highlights, and share/copy actions.
 - **Start from useful repository context** with a root dashboard for status, key documents, recent files, recently changed files, and raw directory browsing.
@@ -136,7 +138,7 @@ Use the macOS app beta if you are on a Mac and want a normal app experience with
 - **Manage folders** by creating child folders or deleting subfolders with typed confirmation and impact counts.
 - **Switch branches safely** with commit or discard confirmation when the working tree is dirty.
 - **Manage local git identity** by saving repo-local `user.name`, `user.email`, and optional SSH key settings.
-- **Use an integrated terminal** docked to the right, left, or bottom of the window (your choice is remembered), discoverable via a header button or the `Ctrl+\`` shortcut (matching VS Code), with drag/keyboard-resizable size and cross-page session persistence. Every tab is a plain shell, so run `claude`, `codex`, or anything else you like. Copy and paste with Cmd+C / Cmd+V on macOS or Ctrl+Shift+C / Ctrl+Shift+V on Windows and Linux; the terminal reconnects on its own after the computer sleeps.
+- **Use an integrated terminal** docked to the right, left, or bottom of the window (your choice is remembered), discoverable via a header button or the `Ctrl+\`` shortcut (matching VS Code), with drag/keyboard-resizable size and cross-page session persistence. Every tab is a login shell, as in macOS Terminal, so tools your profile puts on `PATH` (Homebrew, nvm, pyenv, `claude`, `codex`) are available. Copy and paste with Cmd+C / Cmd+V on macOS or Ctrl+Shift+C / Ctrl+Shift+V on Windows and Linux; the terminal reconnects on its own after the computer sleeps.
 - **Share rendered Markdown** through print, Save as PDF, local email/share flows, copy, and download fallbacks.
 - **Stay local-first** because browsing, editing, and git actions run against your local filesystem and installed `git`; there are no accounts or telemetry.
 
@@ -308,7 +310,7 @@ gitlocal/
 │   ├── services/
 │   │   └── repo-watch.ts — working-tree revision and sync status snapshots for the UI
 │   └── handlers/
-│       ├── repo.ts      — /api/info, /api/readme, /api/branches, /api/commits, /api/repo/open, and git-specific repo actions
+│       ├── repo.ts      — /api/info, /api/readme, /api/branches, /api/repo/open, and git-specific repo actions
 │       ├── file.ts      — /api/tree and /api/file
 │       ├── folder.ts    — /api/folder browsing, setup, create, and delete actions
 │       ├── sync.ts      — /api/sync
@@ -353,8 +355,6 @@ All endpoints are served under `/api/`:
 | `GET /api/readme` | Detects and returns the README filename for the current repo |
 | `GET /api/branches` | List of branches with `isCurrent` flag |
 | `POST /api/branches/switch` | Switch branches with dirty-tree confirmation flows |
-| `POST /api/git/commit` | Compatibility route for creating a local commit; not exposed in the current repository UI |
-| `POST /api/git/sync` | Compatibility route for remote sync; not exposed in the current repository UI |
 | `PUT /api/git/identity` | Save repository-local `user.name`, `user.email`, and optional SSH command behavior in local git config |
 | `GET /api/git/identity/ssh-keys` | List valid SSH private keys from the user's conventional SSH folder |
 | `POST /api/git/identity/ssh-key/validate` | Validate an arbitrary SSH private key path before saving it |
@@ -370,7 +370,6 @@ All endpoints are served under `/api/`:
 | `POST /api/folder` | Create a direct child folder in the current folder root or repository working tree |
 | `GET /api/folder/delete-preview?path=` | Preview recursive folder deletion impact before confirmation |
 | `DELETE /api/folder` | Delete a subfolder after exact typed-name confirmation and preview-impact validation |
-| `GET /api/commits?branch=&limit=` | Recent commits (default 10, max 100) |
 | `GET /api/sync?path=&branch=` | Working-tree and upstream sync summary for the current path and branch |
 | `GET /api/folder/browse?path=` | Folder-picker directory listing with files, folders, and git-repo detection |
 | `POST /api/repo/open` | Open a local folder or repository root from the picker UI (body: `{"path":"..."}`) |

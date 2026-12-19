@@ -20,6 +20,8 @@ import { Button } from '../ui/button'
 import { MetaTag } from '../ui/meta-tag'
 import { FolderPlusIcon, SpeakerIcon } from '../ui/icons'
 import { describeFileSyncState } from '../../lib/sync'
+import { describeKind, formatModified, formatSize } from '../../lib/file-kind'
+import { FileIcon, FolderIcon } from '../FileTree/FileTreeNode'
 import { basenameOf, parentPathOf } from '../../lib/utils'
 import { isSelectAllShortcut, selectContentPanelScope } from './content-panel-selection'
 import CopyButton from './CopyButton'
@@ -97,14 +99,6 @@ interface Props {
   onStatusMessage?: (message: string) => void
 }
 
-interface DirectoryRow {
-  name: string
-  path: string
-  type: 'file' | 'dir'
-  localOnly: boolean
-  syncState?: FileSyncState
-  displayPath: string
-}
 
 interface InFileMatch {
   id: string
@@ -248,6 +242,20 @@ export default function ContentPanel({
   const [fileFindQuery, setFileFindQuery] = useState('')
   const [fileFindCaseSensitive, setFileFindCaseSensitive] = useState(false)
   const [activeFileFindIndex, setActiveFileFindIndex] = useState(0)
+  // Folder view selection, as in Finder: one click selects a row, a double click or Enter opens it.
+  const [activeRowPath, setActiveRowPath] = useState('')
+  const rowElements = useRef(new Map<string, HTMLTableRowElement>())
+  // Going up a level selects the folder you came from, as Finder does.
+  const previousFolderPathRef = useRef(selectedPath)
+  useEffect(() => {
+    const previous = previousFolderPathRef.current
+    previousFolderPathRef.current = selectedPath
+    if (selectedPathType === 'file') return
+    const prefix = selectedPath ? `${selectedPath}/` : ''
+    setActiveRowPath(previous && previous !== selectedPath && previous.startsWith(prefix)
+      ? `${prefix}${previous.slice(prefix.length).split('/')[0]}`
+      : '')
+  }, [selectedPath, selectedPathType])
   const fileFindInputRef = useRef<HTMLInputElement | null>(null)
   const panelRootRef = useRef<HTMLDivElement | null>(null)
   const selectionRootRef = useRef<HTMLElement | null>(null)
@@ -742,12 +750,52 @@ export default function ContentPanel({
     const hiddenDotfileCount = hideDotfiles
       ? entries.filter((entry) => entry.name.startsWith('.') && !visibleEntries.some((visibleEntry) => visibleEntry.path === entry.path)).length
       : 0
-    const rows: DirectoryRow[] = visibleEntries.map((entry) => ({
-      ...entry,
-      displayPath: entry.path,
-    }))
-    function openDirectoryRow(entry: DirectoryRow): void {
-      onOpenPath(entry.path, entry.type, Boolean(entry.localOnly))
+    const rows = visibleEntries
+    const parentRowKey = '..'
+    const rowKeys = [...(onOpenParent ? [parentRowKey] : []), ...rows.map((entry) => entry.path)]
+    const focusedRowKey = rowKeys.includes(activeRowPath) ? activeRowPath : rowKeys[0]
+
+    function openRow(key: string): void {
+      if (key === parentRowKey) {
+        onOpenParent?.()
+        return
+      }
+      const entry = rows.find((candidate) => candidate.path === key)
+      if (entry) onOpenPath(entry.path, entry.type, Boolean(entry.localOnly))
+    }
+
+    function selectRow(key: string): void {
+      setActiveRowPath(key)
+      rowElements.current.get(key)?.focus()
+    }
+
+    function handleRowKeyDown(event: KeyboardEvent<HTMLTableRowElement>, key: string): void {
+      const index = rowKeys.indexOf(key)
+      if (event.key === 'ArrowDown' && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault()
+        if (index < rowKeys.length - 1) selectRow(rowKeys[index + 1])
+      } else if (event.key === 'ArrowUp' && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault()
+        if (index > 0) selectRow(rowKeys[index - 1])
+      } else if (event.key === 'Enter' || (event.key === 'ArrowDown' && (event.metaKey || event.ctrlKey))) {
+        event.preventDefault()
+        openRow(key)
+      }
+    }
+
+    function rowProps(key: string) {
+      return {
+        ref: (element: HTMLTableRowElement | null) => {
+          if (element) rowElements.current.set(key, element)
+          else rowElements.current.delete(key)
+        },
+        tabIndex: key === focusedRowKey ? 0 : -1,
+        'aria-selected': key === activeRowPath,
+        onClick: () => setActiveRowPath(key),
+        onFocus: () => setActiveRowPath(key),
+        onDoubleClick: () => openRow(key),
+        onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => handleRowKeyDown(event, key),
+      }
     }
 
     return (
@@ -773,13 +821,10 @@ export default function ContentPanel({
             className="content-directory-panel"
             aria-label={path ? `Contents of ${path}` : 'Current folder contents'}
           >
-            <div className="content-directory-header">
-              <div>
-                <p className="content-directory-kicker">{path ? 'Folder' : 'Current folder'}</p>
-                <div className="content-active-heading-row">
-                  <h2 className="content-directory-heading">{formatActivePathLabel(path, selectedPathLocalOnly, isGitRepo)}</h2>
-                  {showSelectedLocalOnly && path ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
-                </div>
+            <div className="content-directory-header content-directory-toolbar">
+              <div className="content-active-heading-row">
+                <span className="content-directory-count">{rows.length === 1 ? '1 item' : `${rows.length} items`}</span>
+                {showSelectedLocalOnly && path ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
               </div>
               <div className="content-directory-controls">
                 {hiddenDotfileCount > 0 ? (
@@ -843,31 +888,28 @@ export default function ContentPanel({
                     <thead>
                       <tr>
                         <th scope="col">Name</th>
-                        <th scope="col">Kind</th>
-                        <th scope="col">Path</th>
+                        <th scope="col" className="content-directory-col-date">Date Modified</th>
+                        <th scope="col" className="content-directory-col-size">Size</th>
+                        <th scope="col" className="content-directory-col-kind">Kind</th>
                       </tr>
                     </thead>
                     <tbody>
                       {onOpenParent ? (
-                        <tr className="content-directory-row content-directory-row-parent" onDoubleClick={onOpenParent}>
+                        <tr
+                          className="content-directory-row content-directory-row-parent"
+                          title="Enclosing folder (double-click or Enter)"
+                          aria-label="Open parent folder"
+                          {...rowProps(parentRowKey)}
+                        >
                           <td className="content-directory-cell content-directory-cell-name">
                             <div className="content-directory-entry">
-                              <button
-                                type="button"
-                                className="content-directory-link"
-                                onClick={onOpenParent}
-                                aria-label="Open parent folder"
-                                title="Go to parent folder"
-                              >
-                                <span className="content-directory-badge content-directory-badge-dir">Folder</span>
-                                <span className="content-directory-name">..</span>
-                              </button>
+                              <span className="content-directory-icon content-directory-icon-dir"><FolderIcon open={false} /></span>
+                              <span className="content-directory-name">..</span>
                             </div>
                           </td>
-                          <td className="content-directory-cell">
-                            <span className="content-directory-kind">Parent folder</span>
-                          </td>
-                          <td className="content-directory-cell content-directory-cell-path" />
+                          <td className="content-directory-cell content-directory-col-date" />
+                          <td className="content-directory-cell content-directory-col-size" />
+                          <td className="content-directory-cell content-directory-col-kind">Enclosing folder</td>
                         </tr>
                       ) : null}
                       {rows.map((entry) => {
@@ -876,35 +918,23 @@ export default function ContentPanel({
                           <tr
                             key={entry.path}
                             className="content-directory-row"
-                            onDoubleClick={() => openDirectoryRow(entry)}
+                            aria-label={`Open ${entry.type === 'dir' ? 'folder' : 'file'} ${entry.name}`}
+                            {...rowProps(entry.path)}
                           >
-                          <td className="content-directory-cell content-directory-cell-name">
-                            <div className="content-directory-entry">
-                              <button
-                                type="button"
-                                className="content-directory-link"
-                                onClick={() => openDirectoryRow(entry)}
-                                aria-label={`Open ${entry.type === 'dir' ? 'folder' : 'file'} ${entry.name}`}
-                              >
-                                <span className={`content-directory-badge content-directory-badge-${entry.type}`}>
-                                  {entry.type === 'dir' ? 'Folder' : 'File'}
+                            <td className="content-directory-cell content-directory-cell-name">
+                              <div className="content-directory-entry">
+                                <span className={`content-directory-icon content-directory-icon-${entry.type}`}>
+                                  {entry.type === 'dir' ? <FolderIcon open={false} /> : <FileIcon />}
                                 </span>
-                                <span className="content-directory-name">{entry.name}</span>
-                              </button>
-                              {isGitRepo && entry.localOnly ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
-                              {syncBadge ? <MetaTag label={syncBadge.label} icon={syncBadge.icon} tone={syncBadge.tone} compact /> : null}
-                            </div>
-                          </td>
-                          <td className="content-directory-cell">
-                            <span className="content-directory-kind">
-                              {entry.type === 'dir' ? 'Directory' : 'File'}
-                            </span>
-                          </td>
-                          <td className="content-directory-cell content-directory-cell-path">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="content-directory-path">{entry.displayPath}</span>
-                            </div>
-                          </td>
+                                <span className="content-directory-name" title={entry.name}>{entry.name}</span>
+                                {entry.gitRepository ? <MetaTag label="Git" icon="git" tone="neutral" compact /> : null}
+                                {isGitRepo && entry.localOnly ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
+                                {syncBadge ? <MetaTag label={syncBadge.label} icon={syncBadge.icon} tone={syncBadge.tone} compact /> : null}
+                              </div>
+                            </td>
+                            <td className="content-directory-cell content-directory-col-date">{formatModified(entry.modifiedAt)}</td>
+                            <td className="content-directory-cell content-directory-col-size">{entry.type === 'dir' ? '--' : formatSize(entry.size)}</td>
+                            <td className="content-directory-cell content-directory-col-kind">{describeKind(entry.name, entry.type, entry.gitRepository)}</td>
                           </tr>
                         )
                       })}
@@ -945,11 +975,7 @@ export default function ContentPanel({
                 </Suspense>
               ) : null}
             </section>
-          ) : (
-            <section className="content-no-readme-panel" aria-label="folder readme unavailable">
-              <p>No README is available for this folder.</p>
-            </section>
-          )}
+          ) : null}
         </div>
       </div>
     )
@@ -1117,11 +1143,10 @@ export default function ContentPanel({
 
   return (
     <div {...panelProps(activeContentPanelClass)}>
-      <div className="content-active-context">
-        <div>
-          <p className="content-directory-kicker">File</p>
+      <div className="content-active-context content-file-toolbar">
+        <div className="min-w-0">
           <div className="content-active-heading-row">
-            <h2 className="content-directory-heading">{formatActivePathLabel(selectedPath, selectedPathLocalOnly, isGitRepo)}</h2>
+            <h2 className="content-directory-heading content-file-heading">{formatActivePathLabel(selectedPath, selectedPathLocalOnly, isGitRepo)}</h2>
             {showSelectedLocalOnly ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
             {selectedPathSyncBadge ? <MetaTag label={selectedPathSyncBadge.label} icon={selectedPathSyncBadge.icon} tone={selectedPathSyncBadge.tone} compact /> : null}
           </div>

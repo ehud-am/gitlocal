@@ -68,6 +68,8 @@ export default function FileTree({
   // call time (not react to every change) — keeps toggleDir and the two effects below from being
   // torn down and rebuilt on every expand/collapse/fetch, which nodeStates itself changes on.
   const nodeStatesRef = useRef(nodeStates)
+  const selectedPathRef = useRef(selectedPath)
+  selectedPathRef.current = selectedPath
   useEffect(() => {
     nodeStatesRef.current = nodeStates
   }, [nodeStates])
@@ -199,10 +201,14 @@ export default function FileTree({
     // nodeStates intentionally omitted: the body reads nodeStatesRef.current, not this reactive value
   }, [selectedPath, selectedPathType, branch])
 
+  // Clicking a folder's name opens it in the main view and expands it; only a click on the folder
+  // that is already open (or on its disclosure arrow) collapses it. Collapsing the folder you just
+  // opened hid it from the tree you were using to get there.
   const activateNode = useCallback((node: TreeNode) => {
     if (node.type === 'dir') {
+      const alreadyOpen = selectedPathRef.current === node.path
       onSelect(node.path, 'dir', Boolean(node.localOnly))
-      toggleDir(node)
+      if (alreadyOpen || !nodeStatesRef.current.get(node.path)?.expanded) void toggleDir(node)
     } else {
       onSelect(node.path, 'file', Boolean(node.localOnly))
     }
@@ -319,6 +325,10 @@ export default function FileTree({
                 setFocusedPath(node.path)
                 activateNode(node)
               }}
+              onToggle={() => {
+                setFocusedPath(node.path)
+                void toggleDir(node)
+              }}
               tabIndex={rovingTargetPath === node.path ? 0 : -1}
               onFocus={() => setFocusedPath(node.path)}
               onKeyDown={(event) => handleKeyDown(node, event)}
@@ -330,12 +340,12 @@ export default function FileTree({
             {node.type === 'dir' && (isExpanded || state?.error) && (
               <div className="file-tree-children">
                 {state?.loading && (
-                  <div style={{ paddingLeft: `${8 + (depth + 1) * 16}px`, color: '#768390', fontSize: 12 }}>
+                  <div style={{ paddingLeft: `${8 + (depth + 1) * 16}px`, color: 'var(--muted-foreground)', fontSize: 12 }}>
                     Loading...
                   </div>
                 )}
                 {state?.error && (
-                  <div style={{ paddingLeft: `${8 + (depth + 1) * 16}px`, color: '#cf222e', fontSize: 12 }}>
+                  <div style={{ paddingLeft: `${8 + (depth + 1) * 16}px`, color: 'var(--danger)', fontSize: 12 }}>
                     Failed to load — click to retry
                   </div>
                 )}
@@ -359,7 +369,7 @@ export default function FileTree({
   }
 
   if (isError) {
-    return <div style={{ padding: '12px', color: '#cf222e', fontSize: 13 }}>Failed to load file tree</div>
+    return <div style={{ padding: '12px', color: 'var(--danger)', fontSize: 13 }}>Failed to load file tree</div>
   }
 
   return (

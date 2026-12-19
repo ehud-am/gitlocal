@@ -100,7 +100,7 @@ describe('ContentPanel', () => {
     expect(await screen.findByRole('table', { name: /current folder contents/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /open parent folder outside this repository/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /open parent folder \.\./i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /open file readme\.md/i })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /open file readme\.md/i })).toBeInTheDocument()
     await expect(axe(container)).resolves.toMatchObject({ violations: [] })
   })
 
@@ -155,9 +155,9 @@ describe('ContentPanel', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open parent folder' }))
+    fireEvent.doubleClick(await screen.findByRole('row', { name: 'Open parent folder' }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Parent folder')).toBeInTheDocument()
+    expect(screen.getByText('Enclosing folder')).toBeInTheDocument()
     expect(screen.getByText(/does not have any visible files or folders yet/i)).toBeInTheDocument()
   })
 
@@ -555,7 +555,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    expect(await screen.findByRole('button', { name: /open file guide\.md/i })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /open file guide\.md/i })).toBeInTheDocument()
     await openFolderActionsMenu()
     fireEvent.click(screen.getByRole('menuitem', { name: /new file here/i }))
     expect(screen.getByLabelText(/new file path/i)).toHaveValue('docs/README.md')
@@ -589,7 +589,7 @@ describe('ContentPanel', () => {
     )
 
     expect(screen.getByLabelText(/loading content/i)).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /open file guide\.md/i })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /open file guide\.md/i })).toBeInTheDocument()
     expect(api.getTree).toHaveBeenCalledWith('docs', 'main')
   })
 
@@ -826,7 +826,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    await screen.findByRole('heading', { name: 'docs' })
+    await screen.findByText(/does not have any visible files or folders yet/i)
     expect(screen.queryByRole('button', { name: /folder actions/i })).not.toBeInTheDocument()
   })
 
@@ -850,8 +850,8 @@ describe('ContentPanel', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /open folder \.cache/i }))
-    fireEvent.click(screen.getByRole('button', { name: /open file \.env/i }))
+    fireEvent.doubleClick(await screen.findByRole('row', { name: /open folder \.cache/i }))
+    fireEvent.doubleClick(screen.getByRole('row', { name: /open file \.env/i }))
 
     expect(onOpenPath).toHaveBeenNthCalledWith(1, 'docs/.cache', 'dir', true)
     expect(onOpenPath).toHaveBeenNthCalledWith(2, 'docs/.env', 'file', true)
@@ -877,7 +877,7 @@ describe('ContentPanel', () => {
       queryClient,
     )
 
-    expect(await screen.findByRole('button', { name: /open file \.env/i })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /open file \.env/i })).toBeInTheDocument()
     rerender(
       <QueryClientProvider client={queryClient}>
         <ContentPanel
@@ -892,8 +892,8 @@ describe('ContentPanel', () => {
         />
       </QueryClientProvider>,
     )
-    expect(screen.queryByRole('button', { name: /open file \.env/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /open file guide\.md/i })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /open file \.env/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /open file guide\.md/i })).toBeInTheDocument()
     expect(screen.getByText(/1 hidden/i)).toBeInTheDocument()
   })
 
@@ -914,7 +914,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: /open file \.env/i })
+    await screen.findByRole('row', { name: /open file \.env/i })
     expect(screen.queryByRole('checkbox', { name: /hide \.\* files/i })).not.toBeInTheDocument()
   })
 
@@ -942,7 +942,7 @@ describe('ContentPanel', () => {
       expect(screen.getAllByText(/^local$/i)).toHaveLength(3)
       expect(screen.queryByText(/local only/i)).not.toBeInTheDocument()
     })
-    expect(screen.getByRole('heading', { name: 'root/docs' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Contents of docs' })).toBeInTheDocument()
   })
 
   it('does not show local-only cues for plain folder directory rows', async () => {
@@ -964,7 +964,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    expect(await screen.findByRole('heading', { name: 'docs' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Contents of docs' })).toBeInTheDocument()
     expect(screen.queryByText(/^local$/i)).not.toBeInTheDocument()
   })
 
@@ -1050,7 +1050,7 @@ describe('ContentPanel', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /new file here/i }))
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }))
 
-    expect(screen.getByRole('heading', { name: 'docs' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Contents of docs' })).toBeInTheDocument()
   })
 
   it('opens directory entries with the row button and double click', async () => {
@@ -1073,11 +1073,84 @@ describe('ContentPanel', () => {
       />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /open folder src/i }))
-    fireEvent.doubleClick(screen.getByRole('button', { name: /open file main\.ts/i }).closest('.content-directory-row') as HTMLElement)
+    fireEvent.doubleClick(await screen.findByRole('row', { name: /open folder src/i }))
+    fireEvent.doubleClick(screen.getByRole('row', { name: /open file main\.ts/i }).closest('.content-directory-row') as HTMLElement)
 
     expect(onOpenPath).toHaveBeenNthCalledWith(1, 'src', 'dir', false)
     expect(onOpenPath).toHaveBeenNthCalledWith(2, 'main.ts', 'file', false)
+  })
+
+  it('selects rows with a click and the arrow keys, and opens them with Enter or Cmd+Down, like Finder', async () => {
+    vi.mocked(api.getTree).mockResolvedValue([
+      { name: 'src', path: 'src', type: 'dir', localOnly: false, modifiedAt: new Date().toISOString(), gitRepository: true },
+      { name: 'main.ts', path: 'main.ts', type: 'file', localOnly: false, size: 2048, modifiedAt: new Date().toISOString() },
+    ])
+    const onOpenPath = vi.fn()
+    const onOpenParent = vi.fn()
+
+    renderWithClient(
+      <ContentPanel
+        canMutateFiles={false}
+        refreshToken={0}
+        selectedPath=""
+        selectedPathType="none"
+        branch="main"
+        onNavigate={vi.fn()}
+        onOpenPath={onOpenPath}
+        onOpenParent={onOpenParent}
+      />,
+    )
+
+    const parentRow = await screen.findByRole('row', { name: 'Open parent folder' })
+    const folderRow = await screen.findByRole('row', { name: /open folder src/i })
+    const fileRow = screen.getByRole('row', { name: /open file main\.ts/i })
+    expect(parentRow).toHaveAttribute('tabindex', '0')
+    expect(within(folderRow).getByText('Git repository')).toBeInTheDocument()
+    expect(within(fileRow).getByText('2.0 KB')).toBeInTheDocument()
+    expect(within(fileRow).getByText('TypeScript')).toBeInTheDocument()
+
+    fireEvent.click(folderRow)
+    expect(folderRow).toHaveAttribute('aria-selected', 'true')
+    expect(onOpenPath).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(folderRow, { key: 'ArrowDown' })
+    expect(fileRow).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(fileRow, { key: 'ArrowDown' })
+    expect(fileRow).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(fileRow, { key: 'Enter' })
+    expect(onOpenPath).toHaveBeenLastCalledWith('main.ts', 'file', false)
+
+    fireEvent.keyDown(fileRow, { key: 'ArrowUp' })
+    fireEvent.keyDown(folderRow, { key: 'ArrowUp' })
+    expect(parentRow).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(parentRow, { key: 'ArrowUp' })
+    fireEvent.keyDown(parentRow, { key: 'ArrowDown', metaKey: true })
+    expect(onOpenParent).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(parentRow, { key: 'x' })
+    expect(onOpenPath).toHaveBeenCalledTimes(1)
+  })
+
+  it('selects the folder you came from after going up a level', async () => {
+    vi.mocked(api.getTree).mockResolvedValue([
+      { name: 'guide', path: 'docs/guide', type: 'dir', localOnly: false },
+    ])
+    const props = {
+      canMutateFiles: false,
+      refreshToken: 0,
+      branch: 'main',
+      onNavigate: vi.fn(),
+      onOpenPath: vi.fn(),
+    }
+
+    const client = makeClient()
+    const { rerender } = renderWithClient(<ContentPanel {...props} selectedPath="docs/guide/deep" selectedPathType="dir" />, client)
+    rerender(
+      <QueryClientProvider client={client}>
+        <ContentPanel {...props} selectedPath="docs" selectedPathType="dir" />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByRole('row', { name: /open folder guide/i })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows an intentional empty-folder state for selected folders with no entries', async () => {
@@ -1117,7 +1190,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    expect(await screen.findByRole('button', { name: /open folder \.cache/i })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /open folder \.cache/i })).toBeInTheDocument()
     expect(screen.queryByText(/does not have any visible files or folders yet/i)).not.toBeInTheDocument()
   })
 

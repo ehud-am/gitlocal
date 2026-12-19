@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { type Stats, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import type {
@@ -8,8 +8,6 @@ import type {
   BranchSwitchResponse,
   ChangedFileItem,
   ChangedFileState,
-  CommitChangesResponse,
-  Commit,
   FileContentType,
   FileSyncState,
   GeneratedLocalState,
@@ -19,7 +17,6 @@ import type {
   KeyDocumentItem,
   LocalPathClassification,
   LocalGitState,
-  RemoteSyncResponse,
   RepoSyncState,
   RepoInfo,
   RepoRemoteContext,
@@ -644,36 +641,6 @@ export function getBranches(repoPath: string): Branch[] {
     if ((a.scope ?? 'local') !== (b.scope ?? 'local')) return (a.scope ?? 'local') === 'local' ? -1 : 1
     return (a.displayName ?? a.name).localeCompare(b.displayName ?? b.name)
   })
-}
-
-export function getCommits(repoPath: string, branch: string, limit: number = 10): Commit[] {
-  const max = Math.min(limit, 100)
-  let output = ''
-  try {
-    output = spawnGit(
-      repoPath,
-      'log',
-      branch,
-      `--max-count=${max}`,
-      '--format=%H%x1f%an%x1f%aI%x1f%s',
-    )
-  } catch {
-    return []
-  }
-  return output
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [hash, author, date, ...msgParts] = line.split('\x1f')
-      /* v8 ignore next 6 */
-      return {
-        hash: hash ?? '',
-        shortHash: (hash ?? '').slice(0, 7),
-        author: author ?? '',
-        date: date ?? '',
-        message: msgParts.join('\x1f'),
-      }
-    })
 }
 
 export function findReadme(repoPath: string, branch: string = 'HEAD', folderPath: string = ''): string {
@@ -1659,174 +1626,6 @@ export function switchBranch(repoPath: string, request: BranchSwitchRequest): Br
   }
 }
 
-export function commitWorkingTreeChanges(repoPath: string, message: string): CommitChangesResponse {
-  if (!validateRepo(repoPath)) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'No git repository is currently open.',
-    }
-  }
-
-  const commitMessage = message.trim()
-  if (!commitMessage) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'Enter a commit message before committing changes.',
-    }
-  }
-
-  const changes = getWorkingTreeChanges(repoPath)
-  if (changes.trackedPaths.length === 0 && changes.untrackedPaths.length === 0) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'There are no local changes to commit.',
-    }
-  }
-
-  if (existsSync(resolve(repoPath, '.env'))) {
-    const ignored = runGitCapture(repoPath, 'check-ignore', '-q', '.env').status === 0
-    const tracked = runGitCapture(repoPath, 'ls-files', '--error-unmatch', '.env').status === 0
-    if (!ignored || tracked) {
-      return {
-        ok: false,
-        status: 'blocked',
-        message: '.env is not safely ignored. GitLocal will not commit while .env could be included.',
-      }
-    }
-  }
-
-  try {
-    spawnGit(repoPath, 'add', '-A')
-    spawnGit(repoPath, 'commit', '-m', commitMessage)
-    const commitHash = spawnGit(repoPath, 'rev-parse', 'HEAD')
-    return {
-      ok: true,
-      status: 'committed',
-      message: `Committed changes as ${commitHash.slice(0, 7)}.`,
-      commitHash,
-      shortHash: commitHash.slice(0, 7),
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      status: 'failed',
-      message: error instanceof Error ? error.message : 'Commit failed.',
-    }
-  }
-}
-
-export function syncCurrentBranchWithRemote(repoPath: string): RemoteSyncResponse {
-  if (!validateRepo(repoPath)) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'No git repository is currently open.',
-    }
-  }
-
-  const currentBranch = getCurrentBranch(repoPath)
-  if (!currentBranch || currentBranch === 'HEAD') {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'Sync is only available on a named current branch.',
-    }
-  }
-
-  const changes = getWorkingTreeChanges(repoPath)
-  if (changes.trackedPaths.length > 0 || changes.untrackedPaths.length > 0) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'Commit or discard local changes before syncing with remote.',
-    }
-  }
-
-  const initialSync = getRepoSyncState(repoPath)
-  if (!initialSync.hasUpstream) {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'This branch does not have an upstream remote to sync with.',
-    }
-  }
-
-  const fetchResult = runGitCapture(repoPath, 'fetch', initialSync.remoteName || '--all', '--prune')
-  if (fetchResult.status !== 0) {
-    return {
-      ok: false,
-      status: 'failed',
-      message: fetchResult.stderr.trim() || 'Remote sync failed while fetching.',
-    }
-  }
-
-  const repoSync = getRepoSyncState(repoPath)
-  if (repoSync.mode === 'diverged') {
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'Local and remote history diverged. Resolve it manually before syncing in GitLocal.',
-      aheadCount: repoSync.aheadCount,
-      behindCount: repoSync.behindCount,
-    }
-  }
-
-  if (repoSync.mode === 'up-to-date') {
-    return {
-      ok: true,
-      status: 'up-to-date',
-      message: 'This branch is already up to date with its upstream.',
-      aheadCount: 0,
-      behindCount: 0,
-    }
-  }
-
-  try {
-    if (repoSync.mode === 'ahead') {
-      spawnGit(repoPath, 'push')
-      const refreshed = getRepoSyncState(repoPath)
-      return {
-        ok: true,
-        status: 'pushed',
-        message: `Pushed ${currentBranch} to ${repoSync.upstreamRef}.`,
-        aheadCount: refreshed.aheadCount,
-        behindCount: refreshed.behindCount,
-      }
-    }
-
-    if (repoSync.mode === 'behind') {
-      spawnGit(repoPath, 'pull', '--ff-only')
-      const refreshed = getRepoSyncState(repoPath)
-      return {
-        ok: true,
-        status: 'pulled',
-        message: `Fast-forwarded ${currentBranch} from ${repoSync.upstreamRef}.`,
-        aheadCount: refreshed.aheadCount,
-        behindCount: refreshed.behindCount,
-      }
-    }
-
-    return {
-      ok: false,
-      status: 'blocked',
-      message: 'This branch is not in a syncable state.',
-      aheadCount: repoSync.aheadCount,
-      behindCount: repoSync.behindCount,
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      status: 'failed',
-      message: error instanceof Error ? error.message : 'Remote sync failed.',
-      aheadCount: repoSync.aheadCount,
-      behindCount: repoSync.behindCount,
-    }
-  }
-}
-
 export function readWorkingTreeFile(repoPath: string, filePath: string): Buffer | null {
   const fullPath = resolveSafeRepoPath(repoPath, filePath)
   if (!fullPath) return null
@@ -2001,8 +1800,10 @@ export function listWorkingTreeDirectoryEntries(repoPath: string, subpath: strin
     return []
   }
 
+  // A repository's .git folder is Git's own data, never a document: hidden everywhere, including
+  // inside a repository listed from a plain parent folder.
   const directoryEntries = readdirSync(dirPath, { withFileTypes: true })
-    .filter((entry) => !isGitRepo || entry.name !== '.git')
+    .filter((entry) => entry.name !== '.git')
 
   const ignoredPaths = isGitRepo
     ? getIgnoredPathSet(repoPath, directoryEntries.map((entry) => normalized ? `${normalized}/${entry.name}` : entry.name))
@@ -2022,6 +1823,23 @@ export function listWorkingTreeDirectoryEntries(repoPath: string, subpath: strin
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
       return a.name.localeCompare(b.name)
     })
+}
+
+// Adds size (files only), modification time and whether a folder is a Git repository, for the
+// folder view's Finder-style columns. An entry that vanished or can't be read just goes without them.
+export function withEntryStats(repoPath: string, nodes: TreeNode[]): TreeNode[] {
+  return nodes.map((node) => {
+    try {
+      const absolutePath = join(repoPath, node.path)
+      const stats = statSync(absolutePath)
+      const extra = node.type === 'file'
+        ? { size: stats.size }
+        : existsSync(join(absolutePath, '.git')) ? { gitRepository: true } : {}
+      return { ...node, ...extra, modifiedAt: stats.mtime.toISOString() }
+    } catch {
+      return node
+    }
+  })
 }
 
 export function detectFileType(filename: string): { type: FileContentType; language: string } {

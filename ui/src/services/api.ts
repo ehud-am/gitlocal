@@ -3,9 +3,6 @@ import type {
   Branch,
   BranchSwitchRequest,
   BranchSwitchResponse,
-  CommitChangesRequest,
-  CommitChangesResponse,
-  Commit,
   DefaultReaderPreferenceResponse,
   DefaultReaderPreferenceUpdateRequest,
   FileContent,
@@ -28,7 +25,6 @@ import type {
   RepoLocationResponse,
   PathCompletionResponse,
   RepoSummaryResponse,
-  RemoteSyncResponse,
   SearchContentKind,
   SearchMode,
   SearchResponse,
@@ -182,13 +178,6 @@ export const api = {
   deleteFolder: (payload: FolderDeleteRequest): Promise<FolderOperationResult> =>
     mutate('/api/folder', 'DELETE', payload),
 
-  getCommits: (branch?: string, limit?: number): Promise<Commit[]> => {
-    const params = new URLSearchParams()
-    if (branch) params.set('branch', branch)
-    if (limit !== undefined) params.set('limit', limit.toString())
-    return request(`/api/commits${buildQuery(params)}`)
-  },
-
   getReadme: (path?: string, branch?: string): Promise<{ path: string }> => {
     const params = new URLSearchParams()
     if (path) params.set('path', path)
@@ -206,9 +195,6 @@ export const api = {
   switchBranch: (payload: BranchSwitchRequest): Promise<BranchSwitchResponse> =>
     branchSwitchRequest(payload),
 
-  commitChanges: (payload: CommitChangesRequest): Promise<CommitChangesResponse> =>
-    mutate('/api/git/commit', 'POST', payload),
-
   updateGitIdentity: (payload: GitIdentityUpdateRequest): Promise<GitIdentityUpdateResponse> =>
     mutate('/api/git/identity', 'PUT', payload),
 
@@ -217,9 +203,6 @@ export const api = {
 
   validateGitIdentitySshKey: (sshKeyPath: string): Promise<SshKeyValidationResponse> =>
     mutate('/api/git/identity/ssh-key/validate', 'POST', { sshKeyPath }),
-
-  syncWithRemote: (): Promise<RemoteSyncResponse> =>
-    mutate('/api/git/sync', 'POST', {}),
 
   getSearchResults: (
     query: string,

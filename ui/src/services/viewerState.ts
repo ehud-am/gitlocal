@@ -13,7 +13,7 @@ import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from
 
 const RECENT_ITEMS_KEY = 'gitlocal:recent-items'
 const DEFAULT_READER_PROMPT_KEY = 'gitlocal:default-markdown-reader-prompt'
-const MAX_RECENT_ITEMS = 12
+const MAX_RECENT_ITEMS = 40
 
 const DEFAULT_READER_PROMPT: DefaultReaderPreference = {
   status: 'not-asked',
@@ -54,7 +54,22 @@ function getParams(): URLSearchParams {
 function writeParams(params: URLSearchParams): void {
   const query = params.toString()
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
-  window.history.replaceState(null, '', nextUrl)
+  // Keeps the entry's state, which holds its position in GitLocal's back/forward history.
+  window.history.replaceState(window.history.state, '', nextUrl)
+}
+
+// Back/Forward: every navigation adds a browser history entry tagged with its position, so the
+// browser's own Back/Forward (and Alt+Left/Right) move through folders and files, and the
+// toolbar knows whether there is anywhere to go.
+export function currentHistoryIndex(): number {
+  const state = window.history.state as { gitlocalIndex?: unknown } | null
+  return typeof state?.gitlocalIndex === 'number' ? state.gitlocalIndex : 0
+}
+
+export function pushViewerHistoryEntry(): number {
+  const index = currentHistoryIndex() + 1
+  window.history.pushState({ gitlocalIndex: index }, '', window.location.href)
+  return index
 }
 
 function parseGeneratedLocalVisibility(value: string | null): GeneratedLocalVisibility {
@@ -210,6 +225,10 @@ export function readRecentItems(): RecentItem[] {
   return readRecentItemsFromStorage()
 }
 
+function isSameRecentItem(a: RecentItem, b: RecentItem): boolean {
+  return a.path === b.path && (a.root ?? '') === (b.root ?? '')
+}
+
 function normalizeRecentItem(item: RecentItem, timestampField: 'lastViewedAt' | 'lastChangedAt'): RecentItem | null {
   const normalizedPath = item.path.trim()
   if (!normalizedPath) return null
@@ -225,7 +244,7 @@ export function rememberRecentItem(item: RecentItem): RecentItem[] {
   const nextItem = normalizeRecentItem(item, 'lastViewedAt')
   if (!nextItem) return readRecentItemsFromStorage()
 
-  const withoutDuplicate = readRecentItemsFromStorage().filter((existing) => existing.path !== nextItem.path)
+  const withoutDuplicate = readRecentItemsFromStorage().filter((existing) => !isSameRecentItem(existing, nextItem))
   const next = [nextItem, ...withoutDuplicate].slice(0, MAX_RECENT_ITEMS)
   safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(next))
   return next
@@ -236,7 +255,7 @@ export function rememberRecentChangedItems(items: RecentItem[]): RecentItem[] {
   for (const item of items) {
     const nextItem = normalizeRecentItem(item, 'lastChangedAt')
     if (!nextItem) continue
-    current = [nextItem, ...current.filter((existing) => existing.path !== nextItem.path)].slice(0, MAX_RECENT_ITEMS)
+    current = [nextItem, ...current.filter((existing) => !isSameRecentItem(existing, nextItem))].slice(0, MAX_RECENT_ITEMS)
   }
 
   safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(current))

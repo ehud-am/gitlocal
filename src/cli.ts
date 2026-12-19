@@ -3,6 +3,7 @@ import type { Server } from 'node:http'
 import { CLI_COMMANDS_HINT, attachCliCommands } from './cli-commands.js'
 import { classifyLocalPath, getAppVersion, validateRepo } from './git/repo.js'
 import { createApp, getRepoPath, getStartupOpenTarget } from './server.js'
+import { choosePort, preferredPort } from './services/port.js'
 import { rememberStartupFolder, resolveStartupFolder } from './services/startup-preferences.js'
 import { attachTerminalWebSocketServer } from './terminal/websocket.js'
 
@@ -82,7 +83,8 @@ async function main(): Promise<void> {
   }
 
   const startedAt = new Date()
-  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, async (info) => {
+  const port = await choosePort(preferredPort())
+  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, async (info) => {
     const url = `http://127.0.0.1:${info.port}`
     console.log(`gitlocal listening on ${url}`)
     if (startupTarget?.status === 'accepted') {

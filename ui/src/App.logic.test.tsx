@@ -16,7 +16,9 @@ vi.mock('./services/viewerState', () => ({
   writeViewerState: (...args: unknown[]) => writeViewerState(...args),
   resetViewerState: () => resetViewerState(),
   readRecentItems: () => [],
-  rememberRecentItem: vi.fn((item) => item),
+  currentHistoryIndex: () => 0,
+  pushViewerHistoryEntry: () => 1,
+  rememberRecentItem: vi.fn((item) => [item]),
   rememberRecentChangedItems: vi.fn((items) => items),
   readDefaultReaderPromptPreference: () => ({ status: 'not-asked', askedAt: '' }),
   writeDefaultReaderPromptPreference: vi.fn((preference) => preference),
@@ -130,10 +132,6 @@ vi.mock('./components/Picker/PickerPage', () => ({
   default: () => <div>picker page</div>,
 }))
 
-vi.mock('./components/AppFooter', () => ({
-  default: ({ version }: { version: string }) => <div>footer:{version}</div>,
-}))
-
 vi.mock('./services/api', () => ({
   api: {
     getInfo: vi.fn(),
@@ -146,8 +144,6 @@ vi.mock('./services/api', () => ({
     showParentFolder: vi.fn(),
     getTree: vi.fn(),
     getBranches: vi.fn(),
-    getCommits: vi.fn(),
-    commitChanges: vi.fn(),
     getFile: vi.fn(),
     createFile: vi.fn(),
     updateFile: vi.fn(),
@@ -156,7 +152,6 @@ vi.mock('./services/api', () => ({
     getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
-    syncWithRemote: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
@@ -295,20 +290,6 @@ describe('App logic', () => {
       status: 'blocked',
       message: 'Switch blocked.',
     })
-    vi.mocked(api.commitChanges).mockResolvedValue({
-      ok: true,
-      status: 'committed',
-      message: 'Committed.',
-      commitHash: 'abc1234567',
-      shortHash: 'abc1234',
-    })
-    vi.mocked(api.syncWithRemote).mockResolvedValue({
-      ok: true,
-      status: 'up-to-date',
-      message: 'Already up to date.',
-      aheadCount: 0,
-      behindCount: 0,
-    })
     vi.mocked(api.updateGitIdentity).mockResolvedValue({
       ok: true,
       message: 'Identity saved.',
@@ -330,17 +311,19 @@ describe('App logic', () => {
     })
   })
 
-  it('clears visible file context when the loaded repository differs from stored viewer state', async () => {
+  it('opens the folder named in the URL, and clears the file context when that folder cannot be opened', async () => {
     readViewerState.mockReturnValue(buildViewerState({
       repoPath: '/tmp/other',
       path: 'README.md',
       pathType: 'file',
       raw: true,
     }))
+    vi.mocked(api.openRepository).mockResolvedValueOnce({ ok: false, error: 'Folder not found.' } as Awaited<ReturnType<typeof api.openRepository>>)
 
     renderApp()
 
-    expect(await screen.findByText(/opened a different folder/i)).toBeInTheDocument()
+    expect(await screen.findByText(/could not open \/tmp\/other/i)).toBeInTheDocument()
+    expect(api.openRepository).toHaveBeenCalledWith('/tmp/other')
     expect(screen.getByTestId('content-props')).toHaveTextContent('"selectedPath":""')
     expect(screen.getByTestId('content-props')).toHaveTextContent('"selectedPathType":"none"')
     expect(screen.getByTestId('content-props')).toHaveTextContent('"raw":false')
@@ -502,8 +485,6 @@ describe('App logic', () => {
     fireEvent.click(screen.getByRole('button', { name: /cancel/i }))
 
     expect(screen.queryByRole('textbox', { name: /commit message/i })).not.toBeInTheDocument()
-    expect(api.commitChanges).not.toHaveBeenCalled()
-    expect(api.syncWithRemote).not.toHaveBeenCalled()
   })
 
   it('handles successful parent browsing, file mutations, tree selection, and child status updates', async () => {
@@ -517,7 +498,6 @@ describe('App logic', () => {
     renderApp()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Parent Folder' }))
-    fireEvent.click(screen.getByRole('button', { name: /open parent folder/i }))
     await waitFor(() => {
       expect(reload).toHaveBeenCalledTimes(1)
     })
@@ -543,14 +523,13 @@ describe('App logic', () => {
     expect(await screen.findByText(/child status/i)).toBeInTheDocument()
   })
 
-  it('shows the repository-boundary dialog and surfaces parent-picker errors', async () => {
+  it('opens the parent folder without a confirmation dialog and surfaces parent-picker errors', async () => {
     renderApp()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Parent Folder' }))
-    expect(await screen.findByRole('heading', { name: /leave this repository/i })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /open parent folder/i }))
 
     expect(await screen.findByText(/parent unavailable/i)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('handles blocked branch switches and tracked-change confirmation flows', async () => {
