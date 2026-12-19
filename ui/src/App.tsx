@@ -10,7 +10,6 @@ import SearchPanel from './components/Search/SearchPanel'
 import { ContentTabStrip } from './components/ContentTabs/ContentTabStrip'
 import { TerminalPanel, type TerminalPanelHandle } from './components/TerminalPanel/TerminalPanel'
 import { useTerminalPanelPreference } from './hooks/useTerminalPanelPreference'
-import AppFooter from './components/AppFooter'
 import GoToPathDialog from './components/GoToPath/GoToPathDialog'
 import ReadAloudSettingsDialog from './components/ReadAloud/ReadAloudSettingsDialog'
 import { openReadAloudSettings } from './components/ReadAloud/events'
@@ -18,11 +17,9 @@ import { resolveGoToPath } from './lib/go-to-path'
 import {
   FolderDeleteDialog,
   GitIdentityDialog,
-  RepoBoundaryDialog,
 } from './components/AppDialogs'
 import { Button } from './components/ui/button'
-import { Switch } from './components/ui/switch'
-import { GoToPathIcon, ParentFolderIcon, PanelToggleIcon, RefreshIcon, SpeakerIcon, TerminalIcon, ThemeIcon, ViewOptionsIcon } from './components/ui/icons'
+import { BackIcon, ForwardIcon, GitHubIcon, GlobeIcon, GoToPathIcon, ParentFolderIcon, PanelToggleIcon, RefreshIcon, SpeakerIcon, TerminalIcon, ThemeIcon, ViewOptionsIcon } from './components/ui/icons'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -35,6 +32,7 @@ import {
 } from './components/ui/dropdown-menu'
 import { applyTheme, getInitialTheme, writeStoredTheme, type ThemeMode } from './services/theme'
 import { parentPathOf } from './lib/utils'
+import { isNativeSelectionControl } from './components/ContentPanel/content-panel-selection'
 import {
   closeTab,
   closeTabsUnder,
@@ -43,6 +41,8 @@ import {
   type FileTab,
 } from './lib/file-tabs'
 import {
+  currentHistoryIndex,
+  pushViewerHistoryEntry,
   readDefaultReaderPromptPreference,
   readRecentItems,
   readViewerState,
@@ -78,6 +78,7 @@ import type {
   SshKeyCandidate,
   StartupOpenTarget,
   ViewerPathType,
+  ViewerState,
 } from './types'
 import {
   describeBranchTarget,
@@ -204,6 +205,9 @@ export default function App() {
   const [viewerRepoPath, setViewerRepoPath] = useState(initialViewerState.repoPath)
   // Root of the open GitLocal is applying right now; see the repository-change effect below.
   const acceptedOpenRootRef = useRef('')
+  // Folder named by the URL GitLocal was loaded with, while it is being opened (a reload or a
+  // bookmark of a folder other than the one the server has open).
+  const pendingUrlRootRef = useRef(initialViewerState.repoPath)
   const [selectedPath, setSelectedPath] = useState('')
   const [selectedPathType, setSelectedPathType] = useState<ViewerPathType>('none')
   const [selectedPathLocalOnly, setSelectedPathLocalOnly] = useState(false)
@@ -220,10 +224,8 @@ export default function App() {
   const [searchContentKind, setSearchContentKind] = useState<SearchContentKind>(initialViewerState.searchContentKind)
   const [searchTrackedMode, setSearchTrackedMode] = useState<SearchTrackedMode>(initialViewerState.searchTrackedMode)
   const [searchLimit, setSearchLimit] = useState(initialViewerState.searchLimit)
-  const [pickerLoading, setPickerLoading] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
-  const [showRepoBoundaryDialog, setShowRepoBoundaryDialog] = useState(false)
   const [goToPathOpen, setGoToPathOpen] = useState(false)
   const [branchSwitchState, setBranchSwitchState] = useState<BranchSwitchDialogState | null>(null)
   const [branchSwitchCommitMessage, setBranchSwitchCommitMessage] = useState('')
@@ -401,6 +403,8 @@ export default function App() {
       return
     }
 
+    if (pendingUrlRootRef.current && pendingUrlRootRef.current === viewerRepoPath) return
+
     setViewerRepoPath(info.path)
     setSelectedPath('')
     setSelectedPathType('none')
@@ -442,6 +446,76 @@ export default function App() {
     }),
     [currentBranch, fileTabs, generatedLocalVisibility, hideDotfiles, searchCaseSensitive, searchContentKind, searchLimit, searchMode, searchPresentation, searchQuery, searchRootPath, searchTrackedMode, selectedPath, selectedPathType, showRaw, sidebarCollapsed, viewerRepoPath],
   )
+
+  // Back/Forward, as in Finder: each move to another folder or file adds a browser history entry,
+  // which the URL writer below then fills in, so the browser's own Back/Forward work too. A move
+  // GitLocal makes by itself right after one of yours (entering a repository you clicked into)
+  // takes over that entry instead of adding one.
+  const [historyPosition, setHistoryPosition] = useState(() => {
+    const index = currentHistoryIndex()
+    return { index, length: index + 1 }
+  })
+  const historyKeyRef = useRef('')
+  const replaceNextHistoryEntryRef = useRef(false)
+  const restoringHistoryRef = useRef(false)
+  useEffect(() => {
+    if (!startupOpenTargetFetched || !viewerRepoPath || hasRepoMismatch) return
+    const key = `${viewerRepoPath}\n${selectedPath}`
+    const previous = historyKeyRef.current
+    historyKeyRef.current = key
+    if (!previous || previous === key) return
+    if (restoringHistoryRef.current || replaceNextHistoryEntryRef.current) {
+      restoringHistoryRef.current = false
+      replaceNextHistoryEntryRef.current = false
+      return
+    }
+    const index = pushViewerHistoryEntry()
+    setHistoryPosition({ index, length: index + 1 })
+  }, [hasRepoMismatch, selectedPath, startupOpenTargetFetched, viewerRepoPath])
+
+  const openViewerLocationRef = useRef<(target: ViewerState) => void>(() => {})
+  const openAbsoluteLocationRef = useRef<(absolutePath: string, selection?: { path: string; type: 'file' | 'dir' }) => Promise<boolean>>(async () => false)
+  const navigateParentRef = useRef<() => void>(() => {})
+
+  // Finder keys: Cmd/Ctrl+Up opens the enclosing folder. The macOS app has no browser Back/Forward
+  // keys of its own, so it gets Cmd+[ / Cmd+] and Alt+Left/Right here; browsers already have them.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (target && (isNativeSelectionControl(target) || target.closest('select, .xterm'))) return
+      if (event.key === 'ArrowUp' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+        event.preventDefault()
+        navigateParentRef.current()
+        return
+      }
+      if (!isRunningInNativeApp() || event.shiftKey) return
+      const back = (event.metaKey && !event.altKey && event.key === '[') || (event.altKey && !event.metaKey && event.key === 'ArrowLeft')
+      const forward = (event.metaKey && !event.altKey && event.key === ']') || (event.altKey && !event.metaKey && event.key === 'ArrowRight')
+      if (!back && !forward) return
+      event.preventDefault()
+      if (back) window.history.back()
+      else window.history.forward()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+  useEffect(() => {
+    const handlePopState = () => {
+      const index = currentHistoryIndex()
+      setHistoryPosition((position) => ({ index, length: Math.max(position.length, index + 1) }))
+      openViewerLocationRef.current(readViewerState())
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  // Status messages report what just happened; they clear themselves instead of holding a band
+  // of the window until the next navigation.
+  useEffect(() => {
+    if (!statusMessage) return
+    const timer = window.setTimeout(() => setStatusMessage(''), 8000)
+    return () => window.clearTimeout(timer)
+  }, [statusMessage])
 
   // Gated separately from the snapshot above: this effect only decides *whether* to persist
   // (wait for the startup open-target fetch), not *what* to persist.
@@ -598,12 +672,12 @@ export default function App() {
     setSelectedPathType(target.selectedPathType)
     setSelectedPathLocalOnly(false)
     setShowRaw(false)
-    setSidebarCollapsed(false)
-    setStatusMessage(target.message || `Opened ${target.selectedPath}.`)
+    setStatusMessage(target.message)
     setTreeRefreshToken((value) => value + 1)
     lastRevisionRef.current = ''
     if (target.selectedPath) {
       setRecentItems(rememberRecentItem({
+        root: target.rootPath,
         path: target.selectedPath,
         type: target.selectedPathType === 'dir' ? 'folder' : 'file',
         label: target.selectedPath.split('/').pop() || target.selectedPath,
@@ -622,7 +696,9 @@ export default function App() {
     setStatusMessage(message)
   }, [])
 
-  const applyLocalOpenResponse = useCallback(async (response: LocalActionResponse): Promise<void> => {
+  // `quiet` is for plain navigation (path bar, parent folder, Back/Forward): like Finder, moving
+  // to another folder doesn't need a banner saying so.
+  const applyLocalOpenResponse = useCallback(async (response: LocalActionResponse, quiet = false): Promise<void> => {
     if (!response.ok || !response.rootPath) {
       applyOpenFailure(response.message || response.error || 'GitLocal could not open that file.', false)
       return
@@ -642,7 +718,7 @@ export default function App() {
       rootPath: response.rootPath,
       selectedPath: response.selectedPath ?? '',
       selectedPathType: response.selectedPathType ?? 'none',
-      message: response.message || (response.selectedPath ? `Opened ${response.selectedPath}.` : `Opened ${response.rootPath}.`),
+      message: quiet ? '' : response.message || (response.selectedPath ? `Opened ${response.selectedPath}.` : `Opened ${response.rootPath}.`),
     })
     await invalidateWorkspaceQueries()
   }, [applyAcceptedOpenTarget, applyOpenFailure, invalidateWorkspaceQueries, queryClient])
@@ -662,6 +738,8 @@ export default function App() {
     if (enteredRepositoryRef.current === attemptKey) return
     enteredRepositoryRef.current = attemptKey
     const repositoryName = repositoryRootPath.split(/[\\/]/).pop()
+    // Same move as the click that selected this folder, so it takes that click's history entry.
+    replaceNextHistoryEntryRef.current = true
     void api.openRepository(absolutePath)
       .then((response) => applyLocalOpenResponse({
         ...response,
@@ -803,9 +881,19 @@ export default function App() {
       savedInitialViewerStateAppliedRef.current = true
       const saved = savedInitialViewerStateRef.current
       if (info && !info.pickerMode && saved.repoPath && info.path && saved.repoPath !== info.path) {
+        // The URL names another folder than the one the server has open: open that folder, so a
+        // reload or a bookmark shows what its address says.
         setSelectedPath('')
         setSelectedPathType('none')
         setShowRaw(false)
+        const fallbackRoot = info.path
+        const selection = saved.path ? { path: saved.path, type: saved.pathType === 'file' ? 'file' as const : 'dir' as const } : undefined
+        void openAbsoluteLocationRef.current(saved.repoPath, selection).then((opened) => {
+          pendingUrlRootRef.current = ''
+          if (opened) return
+          setViewerRepoPath(fallbackRoot)
+          setStatusMessage(`GitLocal could not open ${saved.repoPath}, so it shows ${fallbackRoot} instead.`)
+        })
         return
       }
       setSelectedPath(saved.path)
@@ -874,6 +962,7 @@ export default function App() {
     setShowRaw(false)
     if (path) {
       setRecentItems(rememberRecentItem({
+        root: viewerRepoPathRef.current,
         path,
         type: type === 'file' ? 'file' : 'folder',
         label: path.split('/').pop() || path,
@@ -962,6 +1051,7 @@ export default function App() {
       const response = await api.getChangedFiles(currentBranch, true)
       setChangedFiles(response)
       setRecentItems(rememberRecentChangedItems(response.items.slice(0, 8).map((item) => ({
+        root: viewerRepoPathRef.current,
         path: item.path,
         type: item.type === 'folder' ? 'folder' : 'file',
         label: item.name,
@@ -1004,35 +1094,19 @@ export default function App() {
   }
 
   async function handleBrowseParentFolder() {
-    setPickerLoading(true)
-    try {
-      const result = await api.showParentFolder()
-      if (result.ok && result.rootPath) {
-        // The parent opens in this same view: as a plain folder, or as the repository it is in.
-        const name = result.selectedPath || result.rootPath.split(/[\\/]/).pop() || result.rootPath
-        await applyLocalOpenResponse({ ...result, message: result.message || `Opened ${name}.` })
-        return
-      }
-      // No readable parent: the server fell back to its default location in the folder picker.
-      if (result.ok) {
-        resetViewerState()
-        window.location.reload()
-        return
-      }
-      setStatusMessage(result.message || result.error || 'GitLocal could not open the parent folder.')
-    } finally {
-      setPickerLoading(false)
-    }
-  }
-
-  function handleBrowseParentRequest(): void {
-    if (!confirmDiscardChanges()) return
-    // Only leaving a repository needs a warning; a plain folder just opens its parent.
-    if (info?.isGitRepo) {
-      setShowRepoBoundaryDialog(true)
+    const result = await api.showParentFolder()
+    if (result.ok && result.rootPath) {
+      // The parent opens in this same view: as a plain folder, or as the repository it is in.
+      await applyLocalOpenResponse(result, true)
       return
     }
-    void handleBrowseParentFolder()
+    // No readable parent: the server fell back to its default location in the folder picker.
+    if (result.ok) {
+      resetViewerState()
+      window.location.reload()
+      return
+    }
+    setStatusMessage(result.message || result.error || 'GitLocal could not open the parent folder.')
   }
 
   function absolutePathInRoot(path: string): string {
@@ -1076,32 +1150,72 @@ export default function App() {
     }
   }
 
+  // Enclosing folder (Finder's Cmd+Up): the same move from the toolbar, the ".." row and the
+  // keyboard. From the top of the open folder it opens the folder above, repository or not.
   function handleNavigateParent(): void {
     if (visibleSelectedPathType !== 'none' && visibleSelectedPath) {
       handleSelectFolder(parentPathOf(visibleSelectedPath))
       return
     }
-    handleBrowseParentRequest()
+    if (repoLocation?.atFilesystemRoot || !confirmDiscardChanges()) return
+    void handleBrowseParentFolder()
+  }
+  navigateParentRef.current = handleNavigateParent
+
+  // Path of `absolutePath` inside the open folder ('' for the folder itself), or null outside it.
+  function relativeToViewerRoot(absolutePath: string): string | null {
+    const root = info?.path ?? ''
+    if (!root || !absolutePath) return null
+    if (absolutePath === root) return ''
+    const next = absolutePath.charAt(root.length)
+    if (!absolutePath.startsWith(root) || (next !== '/' && next !== '\\')) return null
+    return absolutePath.slice(root.length + 1).split(/[\\/]+/).filter(Boolean).join('/')
   }
 
-  function relativeToViewerRoot(absolutePath: string): string {
-    if (!viewerRepoPath || !absolutePath) return ''
-    if (absolutePath === viewerRepoPath) return ''
-    const prefix = viewerRepoPath.endsWith('/') ? viewerRepoPath : `${viewerRepoPath}/`
-    return absolutePath.startsWith(prefix) ? absolutePath.slice(prefix.length) : ''
+  // Opens any folder by absolute path in this same view: one inside the open folder is browsed in
+  // place, any other one becomes the open folder (as a repository when it is in one).
+  async function openAbsoluteLocation(absolutePath: string, selection?: { path: string; type: 'file' | 'dir' }): Promise<boolean> {
+    try {
+      const response = await api.openRepository(absolutePath)
+      const opened = response.ok && Boolean(response.rootPath)
+      if (!opened) restoringHistoryRef.current = false
+      const keepSelection = selection && opened && response.rootPath === absolutePath
+      await applyLocalOpenResponse(keepSelection ? { ...response, selectedPath: selection.path, selectedPathType: selection.type } : response, true)
+      return opened
+    } catch (error) {
+      restoringHistoryRef.current = false
+      applyOpenFailure(getErrorMessage(error, 'GitLocal could not open that folder.'), false)
+      return false
+    }
+  }
+  openAbsoluteLocationRef.current = openAbsoluteLocation
+
+  function handleOpenLocation(absolutePath: string): void {
+    const relative = relativeToViewerRoot(absolutePath)
+    if (relative !== null) {
+      selectPath(relative, 'dir')
+      return
+    }
+    if (!confirmDiscardChanges()) return
+    void openAbsoluteLocation(absolutePath)
   }
 
-  function handleNavigateHome(): void {
-    if (!repoLocation?.repositoryRootPath) return
-    handleSelectFolder(relativeToViewerRoot(repoLocation.repositoryRootPath))
+  // Back/Forward landed on another history entry: show what it recorded.
+  function openViewerLocation(target: ViewerState): void {
+    if (`${target.repoPath}\n${target.path}` === historyKeyRef.current) return
+    if (!confirmDiscardChanges()) {
+      writeViewerState(viewerStateSnapshot)
+      return
+    }
+    restoringHistoryRef.current = true
+    const type = target.pathType === 'file' ? 'file' : 'dir'
+    if (!target.repoPath || target.repoPath === viewerRepoPath) {
+      navigateTo(target.path, type, false)
+      return
+    }
+    void openAbsoluteLocation(target.repoPath, target.path ? { path: target.path, type } : undefined)
   }
-
-  function handleNavigateReadme(): void {
-    if (!repoLocation?.repositoryRootPath || !repoLocation.homeReadmePath) return
-    const rootRelative = relativeToViewerRoot(repoLocation.repositoryRootPath)
-    const readmePath = rootRelative ? `${rootRelative}/${repoLocation.homeReadmePath}` : repoLocation.homeReadmePath
-    handleSelectFile(readmePath)
-  }
+  openViewerLocationRef.current = openViewerLocation
 
   function handleDismissSearch() {
     setSearchPresentation('collapsed')
@@ -1433,10 +1547,7 @@ export default function App() {
 
   if (info?.pickerMode) {
     return (
-      <>
-        <PickerPage darkMode={darkMode} onToggleTheme={(checked) => setTheme(checked ? 'dark' : 'light')} />
-        <AppFooter version={info.version} />
-      </>
+      <PickerPage darkMode={darkMode} onToggleTheme={(checked) => setTheme(checked ? 'dark' : 'light')} />
     )
   }
 
@@ -1466,23 +1577,53 @@ export default function App() {
     && !startupOpenTargetPending
     && !hasRepoMismatch
 
-  // Clicking Parent Folder usually just browses to the containing folder within this repository
-  // (handleNavigateParent -> handleSelectFolder), but from the repository root it instead leaves
-  // the repository into the folder browser (handleBrowseParentRequest, gated by a confirmation
-  // dialog). The tooltip previews which one is about to happen so the reload/leave-repo case
-  // isn't a surprise; aria-label stays constant so the button's accessible name doesn't change.
-  const parentFolderLeavesRepository = !(visibleSelectedPathType !== 'none' && visibleSelectedPath)
-
   return (
     <>
       <div className="flex h-screen flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-        <header className="app-header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--header-bg)] px-4 backdrop-blur">
+        <header className="app-header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--header-bg)] px-3 backdrop-blur">
           <span className="brand-lockup">
             <img className="brand-mark" src="/gitlocal-logo.svg" alt="" aria-hidden="true" />
             <span className="logo text-sm font-semibold text-[var(--foreground)]">GitLocal</span>
           </span>
-          {info ? <span className="repo-name truncate text-sm text-[var(--muted-foreground)]">{info.name}</span> : null}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-2 flex items-center gap-0.5" role="group" aria-label="Navigation">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              disabled={historyPosition.index <= 0}
+              onClick={() => window.history.back()}
+              aria-label="Back"
+              title="Back (Alt+Left)"
+            >
+              <BackIcon />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              disabled={historyPosition.index >= historyPosition.length - 1}
+              onClick={() => window.history.forward()}
+              aria-label="Forward"
+              title="Forward (Alt+Right)"
+            >
+              <ForwardIcon />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              disabled={Boolean(repoLocation?.atFilesystemRoot) && !visibleSelectedPath}
+              onClick={handleNavigateParent}
+              aria-label="Parent Folder"
+              title="Enclosing folder (Ctrl+Up)"
+            >
+              <ParentFolderIcon />
+            </Button>
+          </div>
+          <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
@@ -1492,19 +1633,7 @@ export default function App() {
               title="Go to a file or folder by path (Ctrl+Alt+G)"
             >
               <GoToPathIcon />
-              Go to
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={Boolean(repoLocation?.atFilesystemRoot)}
-              onClick={handleNavigateParent}
-              aria-label="Parent Folder"
-              title={parentFolderLeavesRepository && info?.isGitRepo ? 'Leave this repository and open its parent folder' : 'Go to parent folder'}
-            >
-              <ParentFolderIcon />
-              Parent Folder
+              <span className="toolbar-label">Go to</span>
             </Button>
             <Button
               type="button"
@@ -1515,14 +1644,14 @@ export default function App() {
               title="Toggle terminal (Ctrl+`)"
             >
               <TerminalIcon />
-              Terminal
+              <span className="toolbar-label">Terminal</span>
             </Button>
             {!isRunningInNativeApp() ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" aria-label="View options">
+                  <Button type="button" variant="ghost" size="sm" aria-label="View options" title="View options">
                     <ViewOptionsIcon />
-                    View options
+                    <span className="toolbar-label">View</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -1558,23 +1687,42 @@ export default function App() {
                       </DropdownMenuRadioGroup>
                     </>
                   ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="gap-2" asChild>
+                    <a href="https://github.com/ehud-am/gitlocal" target="_blank" rel="noreferrer">
+                      <GitHubIcon />
+                      GitLocal on GitHub
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="gap-2" asChild>
+                    <a href="https://gitlocal.dev" target="_blank" rel="noreferrer">
+                      <GlobeIcon />
+                      gitlocal.dev
+                    </a>
+                  </DropdownMenuItem>
+                  {info?.version ? (
+                    <p className="px-2 py-1 text-xs text-[var(--muted-foreground)]">{`Version ${info.version.replace(/^v/i, '')}`}</p>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
-            <label className="inline-flex items-center gap-3 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm text-[var(--foreground)] shadow-sm">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => setTheme(darkMode ? 'light' : 'dark')}
+              aria-label="Toggle dark theme"
+              aria-pressed={darkMode}
+              title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
               <ThemeIcon darkMode={darkMode} />
-              <span>{darkMode ? 'Dark theme' : 'Light theme'}</span>
-              <Switch
-                checked={darkMode}
-                aria-label="Toggle dark theme"
-                onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
-              />
-            </label>
+            </Button>
           </div>
         </header>
 
         <div className={`flex min-h-0 flex-1 ${effectiveDockPosition === 'bottom' ? 'flex-col' : 'flex-row'}`}>
-        <div className={`app-body flex min-h-0 flex-1 pb-8 ${effectiveDockPosition !== 'bottom' ? 'min-w-0' : ''}`}>
+        <div className={`app-body flex min-h-0 flex-1 ${effectiveDockPosition !== 'bottom' ? 'min-w-0' : ''}`}>
           {sidebarCollapsed ? (
             <aside className="sidebar-rail flex w-14 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)]" aria-label="collapsed navigation">
               <div className="sidebar-rail-toolbar flex flex-col items-center gap-2 p-3">
@@ -1647,7 +1795,7 @@ export default function App() {
               </div>
             ) : null}
 
-            <div className="viewer-stage flex min-h-0 flex-1 flex-col gap-3 p-4">
+            <div className="viewer-stage flex min-h-0 flex-1 flex-col gap-2 p-2">
               <RepoContextHeader
                 info={info}
                 branch={currentBranch}
@@ -1669,9 +1817,7 @@ export default function App() {
                 onCloseChangedFiles={() => setChangedFiles(null)}
                 onOpenChangedFile={handleOpenChangedFile}
                 branchDisabled={branchSwitchPending}
-                onNavigateHome={info?.isGitRepo ? handleNavigateHome : undefined}
-                repoLocation={repoLocation}
-                onNavigateReadme={info?.isGitRepo ? handleNavigateReadme : undefined}
+                onOpenLocation={handleOpenLocation}
                 branchSwitchDialog={
                   <BranchSwitchDialog
                     open={Boolean(branchSwitchState)}
@@ -1756,7 +1902,7 @@ export default function App() {
                     isGitRepo={info?.isGitRepo}
                     repoSummary={repoSummary}
                     navigationHints={navigationHints}
-                    recentItems={recentItems}
+                    recentItems={recentItems.filter((item) => item.root === viewerRepoPath)}
                     generatedLocalVisibility={generatedLocalVisibility}
                     hideDotfiles={hideDotfiles}
                     onNavigate={handleSelectFile}
@@ -1798,7 +1944,6 @@ export default function App() {
           />
         </div>
 
-        <AppFooter version={info?.version ?? ''} />
       </div>
 
       <ReadAloudSettingsDialog />
@@ -1808,18 +1953,6 @@ export default function App() {
         onOpenChange={setGoToPathOpen}
         onGo={handleGoToPath}
         onComplete={(input) => api.completePath(input).then((response) => response.suggestions)}
-      />
-
-      <RepoBoundaryDialog
-        open={showRepoBoundaryDialog}
-        pending={pickerLoading}
-        onOpenChange={(open) => {
-          if (!pickerLoading) setShowRepoBoundaryDialog(open)
-        }}
-        onConfirm={() => {
-          setShowRepoBoundaryDialog(false)
-          void handleBrowseParentFolder()
-        }}
       />
 
       <GitIdentityDialog

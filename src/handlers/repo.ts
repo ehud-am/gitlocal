@@ -8,12 +8,10 @@ import {
 } from '../git/identity-settings.js'
 import {
   classifyLocalPath,
-  commitWorkingTreeChanges,
   getAppVersion,
   getBranches,
   buildChangedFileItems,
   buildRepositoryStatusSummary,
-  getCommits,
   getCurrentBranch,
   getGitContext,
   getInfo,
@@ -25,7 +23,6 @@ import {
   summarizeChangedFiles,
   setRepoGitIdentity,
   switchBranch,
-  syncCurrentBranchWithRemote,
   validateRepo,
 } from '../git/repo.js'
 import { getStartupFolderResolution, getStartupOpenTarget, setPickerPath, setRepoPath, setStartupFolderResolution } from '../server.js'
@@ -41,7 +38,6 @@ import {
 import type {
   BranchSwitchRequest,
   ChangedFilesResponse,
-  CommitChangesRequest,
   DefaultReaderPreferenceUpdateRequest,
   GitIdentityUpdateRequest,
   LocalActionResponse,
@@ -479,16 +475,6 @@ export async function repositoryNavigationHintsHandler(c: Context<{ Variables: V
   return c.json(response)
 }
 
-export async function commitsHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const repoPath = c.get('repoPath')
-  if (!repoPath) return c.json([])
-  const branch = c.req.query('branch') ?? ''
-  const limitStr = c.req.query('limit') ?? '10'
-  const limit = Math.min(Math.max(1, parseInt(limitStr, 10) || 10), 100)
-  const commits = getCommits(repoPath, branch, limit)
-  return c.json(commits)
-}
-
 export async function readmeHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
   const repoPath = c.get('repoPath')
   if (!repoPath) return c.json({ path: '' })
@@ -603,41 +589,3 @@ export async function gitIdentitySshKeyValidateHandler(c: Context<{ Variables: V
   return c.json(result, result.valid ? 200 : 400)
 }
 
-export async function commitChangesHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const repoPath = c.get('repoPath')
-  if (!repoPath) {
-    return c.json({
-      ok: false,
-      status: 'blocked',
-      message: 'No repository is currently open.',
-    }, 400)
-  }
-
-  let payload: CommitChangesRequest
-  try {
-    payload = await c.req.json<CommitChangesRequest>()
-  } catch {
-    return c.json({
-      ok: false,
-      status: 'blocked',
-      message: 'Invalid JSON body.',
-    }, 400)
-  }
-
-  const result = commitWorkingTreeChanges(repoPath, payload.message ?? '')
-  return c.json(result, result.ok ? 200 : 400)
-}
-
-export async function remoteSyncHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const repoPath = c.get('repoPath')
-  if (!repoPath) {
-    return c.json({
-      ok: false,
-      status: 'blocked',
-      message: 'No repository is currently open.',
-    }, 400)
-  }
-
-  const result = syncCurrentBranchWithRemote(repoPath)
-  return c.json(result, result.ok ? 200 : 400)
-}

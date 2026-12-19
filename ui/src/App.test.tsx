@@ -29,8 +29,6 @@ vi.mock('./services/api', () => ({
     showParentFolder: vi.fn(),
     getTree: vi.fn(),
     getBranches: vi.fn(),
-    getCommits: vi.fn(),
-    commitChanges: vi.fn(),
     getFile: vi.fn(),
     createFile: vi.fn(),
     updateFile: vi.fn(),
@@ -45,7 +43,6 @@ vi.mock('./services/api', () => ({
     getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
-    syncWithRemote: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
@@ -241,7 +238,6 @@ describe('App', () => {
       ]
     })
     vi.mocked(api.getBranches).mockResolvedValue(buildBranches('main'))
-    vi.mocked(api.getCommits).mockResolvedValue([])
     vi.mocked(api.getFile).mockImplementation(async (path?: string) => {
       if (path === 'docs/guide.md') {
         return {
@@ -335,20 +331,6 @@ describe('App', () => {
       status: 'blocked',
       message: 'Branch switching is not configured for this test.',
     })
-    vi.mocked(api.commitChanges).mockResolvedValue({
-      ok: true,
-      status: 'committed',
-      message: 'Committed changes as abc1234.',
-      commitHash: 'abc1234567890',
-      shortHash: 'abc1234',
-    })
-    vi.mocked(api.syncWithRemote).mockResolvedValue({
-      ok: true,
-      status: 'up-to-date',
-      message: 'This branch is already up to date with its upstream.',
-      aheadCount: 0,
-      behindCount: 0,
-    })
     vi.mocked(api.showParentFolder).mockResolvedValue({ ok: true, error: '' })
     vi.mocked(api.getFolderBrowse).mockResolvedValue({
       currentPath: '/tmp',
@@ -390,7 +372,7 @@ describe('App', () => {
     renderWithClient()
 
     expect(await screen.findByRole('heading', { name: 'repo' })).toBeInTheDocument()
-    expect(screen.getByText('Remote')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Path' })).toHaveTextContent('repo')
     expect(screen.queryByText('/tmp/repo')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /browse parent folder/i })).not.toBeInTheDocument()
     expect(await screen.findByText(/root readme/i, {}, { timeout: 5000 })).toBeInTheDocument()
@@ -562,7 +544,7 @@ describe('App', () => {
     })
   })
 
-  it('opens an info modal before leaving the repository from the Parent Folder toolbar button', async () => {
+  it('opens the folder above the repository from the Parent Folder toolbar button without asking first', async () => {
     vi.mocked(api.showParentFolder).mockResolvedValueOnce({
       ok: false,
       error: 'Parent folder unavailable.',
@@ -574,13 +556,152 @@ describe('App', () => {
     const parentFolderButtons = await screen.findAllByRole('button', { name: 'Parent Folder' })
     fireEvent.click(parentFolderButtons[0])
 
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('heading', { name: /leave this repository/i })).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: /open parent folder/i }))
-
     await waitFor(() => {
       expect(api.showParentFolder).toHaveBeenCalledTimes(1)
     })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByText('Parent folder unavailable.')).toBeInTheDocument()
+  })
+
+  it('opens the enclosing folder from Ctrl+Up, and ignores it while typing', async () => {
+    window.history.replaceState(null, '', '/?branch=main&path=docs&pathType=dir')
+
+    renderWithClient()
+
+    expect(await screen.findByRole('row', { name: 'Open parent folder' })).toBeInTheDocument()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    fireEvent.keyDown(input, { key: 'ArrowUp', ctrlKey: true })
+    input.remove()
+    vi.mocked(api.getTree).mockClear()
+    fireEvent.keyDown(window, { key: 'ArrowUp', ctrlKey: true })
+
+    await waitFor(() => {
+      expect(api.getTree).toHaveBeenCalledWith('', 'main')
+    })
+  })
+
+  it('opens folders from the path bar, inside the repository in place and above it as a new location', async () => {
+    window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file')
+    vi.mocked(api.openRepository).mockResolvedValue({
+      ok: true,
+      rootPath: '/tmp',
+      selectedPath: '',
+      selectedPathType: 'none',
+      message: '',
+    } as Awaited<ReturnType<typeof api.openRepository>>)
+
+    renderWithClient()
+
+    expect(await screen.findByText('guide content')).toBeInTheDocument()
+    const pathBar = screen.getByRole('navigation', { name: 'Path' })
+    expect(within(pathBar).getByText('guide.md')).toHaveAttribute('aria-current', 'page')
+
+    vi.mocked(api.getTree).mockClear()
+    fireEvent.click(within(pathBar).getByRole('button', { name: 'docs' }))
+    await waitFor(() => {
+      expect(api.getTree).toHaveBeenCalledWith('docs', 'main')
+    })
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Path' })).getByRole('button', { name: 'tmp' }))
+    await waitFor(() => {
+      expect(api.openRepository).toHaveBeenCalledWith('/tmp')
+    })
+  })
+
+  it('gives the macOS app Back/Forward keys, which browsers already have', async () => {
+    Object.defineProperty(window, 'webkit', {
+      value: { messageHandlers: { gitlocalNative: { postMessage: vi.fn() } } },
+      configurable: true,
+    })
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
+    const forward = vi.spyOn(window.history, 'forward').mockImplementation(() => {})
+
+    try {
+      renderWithClient()
+      await screen.findByRole('heading', { name: 'repo' })
+
+      fireEvent.keyDown(window, { key: '[', metaKey: true })
+      fireEvent.keyDown(window, { key: ']', metaKey: true })
+      fireEvent.keyDown(window, { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true })
+      fireEvent.keyDown(window, { key: 'ArrowLeft', altKey: true, shiftKey: true })
+      fireEvent.keyDown(window, { key: 'x', metaKey: true })
+      expect(back).toHaveBeenCalledTimes(2)
+      expect(forward).toHaveBeenCalledTimes(2)
+    } finally {
+      back.mockRestore()
+      forward.mockRestore()
+      Object.defineProperty(window, 'webkit', { value: undefined, configurable: true })
+    }
+  })
+
+  it('restores history entries in this folder in place and in another folder by opening it', async () => {
+    window.history.replaceState(null, '', '/?branch=main')
+    vi.mocked(api.openRepository).mockResolvedValue({ ok: true, error: '', rootPath: '/tmp/other', selectedPath: '', selectedPathType: 'none' })
+
+    renderWithClient()
+    await screen.findByRole('heading', { name: 'repo' })
+
+    window.history.replaceState({ gitlocalIndex: 0 }, '', '/?repoPath=%2Ftmp%2Frepo&branch=main&path=docs&pathType=dir')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await waitFor(() => {
+      expect(screen.getByRole('navigation', { name: 'Path' }).querySelector('[aria-current="page"]')).toHaveTextContent('docs')
+    })
+    window.dispatchEvent(new PopStateEvent('popstate'))
+
+    window.history.replaceState({ gitlocalIndex: 0 }, '', '/?repoPath=%2Ftmp%2Fother&path=notes&pathType=dir')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await waitFor(() => {
+      expect(api.openRepository).toHaveBeenCalledWith('/tmp/other')
+    })
+  })
+
+  it('opens the folder a link names when it differs from the open one, keeping its selection', async () => {
+    window.history.replaceState(null, '', '/?repoPath=%2Ftmp%2Felsewhere&path=docs&pathType=dir')
+    vi.mocked(api.openRepository).mockRejectedValueOnce(new Error('offline'))
+
+    renderWithClient()
+
+    expect(await screen.findByText(/could not open \/tmp\/elsewhere/i)).toBeInTheDocument()
+    expect(api.openRepository).toHaveBeenCalledWith('/tmp/elsewhere')
+  })
+
+  it('goes to the open folder itself from its path bar segment', async () => {
+    window.history.replaceState(null, '', '/?branch=main&path=docs&pathType=dir')
+    vi.mocked(api.openRepository).mockResolvedValue({ ok: false, error: 'No access.' })
+
+    renderWithClient()
+
+    const pathBar = await screen.findByRole('navigation', { name: 'Path' })
+    await waitFor(() => expect(within(pathBar).getByText('docs')).toHaveAttribute('aria-current', 'page'))
+    vi.mocked(api.getTree).mockClear()
+    fireEvent.click(within(pathBar).getByRole('button', { name: /repo/ }))
+    await waitFor(() => {
+      expect(api.getTree).toHaveBeenCalledWith('', 'main')
+    })
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Path' })).getByRole('button', { name: '/' }))
+    expect(await screen.findByText('No access.')).toBeInTheDocument()
+  })
+
+  it('moves Back and Forward through visited folders', async () => {
+    window.history.replaceState(null, '', '/?branch=main')
+
+    renderWithClient()
+
+    const back = await screen.findByRole('button', { name: 'Back' })
+    const forward = screen.getByRole('button', { name: 'Forward' })
+    expect(back).toBeDisabled()
+    expect(forward).toBeDisabled()
+
+    fireEvent.doubleClick(await screen.findByRole('row', { name: /open folder docs/i }))
+    await waitFor(() => expect(window.location.search).toContain('path=docs'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Back' })).not.toBeDisabled())
+
+    window.history.back()
+    await waitFor(() => expect(window.location.search).not.toContain('path=docs'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Forward' })).not.toBeDisabled())
   })
 
   it('disables the Parent Folder button when the current location is the filesystem root', async () => {
@@ -605,11 +726,8 @@ describe('App', () => {
 
     renderWithClient()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open parent folder' }))
+    fireEvent.doubleClick(await screen.findByRole('row', { name: 'Open parent folder' }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('heading', { name: /leave this repository/i })).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: /open parent folder/i }))
     await waitFor(() => {
       expect(api.showParentFolder).toHaveBeenCalledTimes(1)
     })
@@ -620,7 +738,7 @@ describe('App', () => {
 
     renderWithClient()
 
-    const parentRow = await screen.findByRole('button', { name: 'Open parent folder' })
+    const parentRow = await screen.findByRole('row', { name: 'Open parent folder' })
     vi.mocked(api.getTree).mockClear()
     fireEvent.doubleClick(parentRow.closest('tr')!)
 
@@ -645,7 +763,7 @@ describe('App', () => {
     await waitFor(() => {
       parentFolderButtons.forEach((button) => expect(button).toBeDisabled())
     })
-    expect(screen.queryByRole('button', { name: 'Open parent folder' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: 'Open parent folder' })).not.toBeInTheDocument()
   })
 
   it('navigates to the containing folder when the Parent Folder button is clicked from a selected file', async () => {
@@ -664,106 +782,9 @@ describe('App', () => {
     expect(api.showParentFolder).not.toHaveBeenCalled()
   })
 
-  it('navigates to the repository root when the Root button is clicked from a nested sub-repository location', async () => {
-    window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file')
-    vi.mocked(api.getRepoLocation).mockResolvedValue({
-      repositoryRootPath: '/tmp/repo/docs',
-      isRepositoryRoot: false,
-      homeReadmePath: 'README.md',
-      atFilesystemRoot: false,
-    })
 
-    renderWithClient()
 
-    expect(await screen.findByText('guide content')).toBeInTheDocument()
 
-    const rootButtons = await screen.findAllByRole('button', { name: 'Root' })
-    expect(rootButtons.some((button) => !button.hasAttribute('disabled'))).toBe(true)
-    fireEvent.click(rootButtons.find((button) => !button.hasAttribute('disabled'))!)
-
-    await waitFor(() => {
-      expect(api.getTree).toHaveBeenCalledWith('docs', 'main')
-    })
-  })
-
-  it('treats a repository root outside the viewer path as having no relative location', async () => {
-    vi.mocked(api.getRepoLocation).mockResolvedValue({
-      repositoryRootPath: '/tmp/other-repo',
-      isRepositoryRoot: false,
-      homeReadmePath: 'README.md',
-      atFilesystemRoot: false,
-    })
-
-    renderWithClient()
-
-    await waitFor(() => {
-      const rootButtons = screen.getAllByRole('button', { name: 'Root' })
-      expect(rootButtons.some((button) => !button.hasAttribute('disabled'))).toBe(true)
-    })
-    const rootButtons = screen.getAllByRole('button', { name: 'Root' })
-    fireEvent.click(rootButtons.find((button) => !button.hasAttribute('disabled'))!)
-
-    await waitFor(() => {
-      expect(api.getTree).toHaveBeenCalledWith('', 'main')
-    })
-  })
-
-  it('opens the home README when the Readme button is clicked', async () => {
-    vi.mocked(api.getRepoLocation).mockResolvedValue({
-      repositoryRootPath: '/tmp/repo',
-      isRepositoryRoot: true,
-      homeReadmePath: 'README.md',
-      atFilesystemRoot: false,
-    })
-    vi.mocked(api.getFile).mockImplementation(async (path?: string) => ({
-      path: path ?? 'README.md',
-      type: 'text',
-      content: 'home readme content',
-      language: 'markdown',
-      encoding: 'utf-8',
-      editable: true,
-      revisionToken: 'rev-readme',
-    }))
-
-    renderWithClient()
-
-    await waitFor(() => {
-      const readmeButtons = screen.getAllByRole('button', { name: 'Readme' })
-      expect(readmeButtons.some((button) => !button.hasAttribute('disabled'))).toBe(true)
-    })
-    const readmeButtons = screen.getAllByRole('button', { name: 'Readme' })
-    fireEvent.click(readmeButtons.find((button) => !button.hasAttribute('disabled'))!)
-
-    await waitFor(() => {
-      expect(api.getFile).toHaveBeenCalledWith('README.md', 'main', false)
-    })
-    expect(await screen.findByText('home readme content')).toBeInTheDocument()
-  })
-
-  it('opens the nested sub-repository README, prefixed with its relative folder, when the Readme button is clicked', async () => {
-    window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file')
-    vi.mocked(api.getRepoLocation).mockResolvedValue({
-      repositoryRootPath: '/tmp/repo/docs',
-      isRepositoryRoot: false,
-      homeReadmePath: 'README.md',
-      atFilesystemRoot: false,
-    })
-
-    renderWithClient()
-
-    expect(await screen.findByText('guide content')).toBeInTheDocument()
-
-    await waitFor(() => {
-      const readmeButtons = screen.getAllByRole('button', { name: 'Readme' })
-      expect(readmeButtons.some((button) => !button.hasAttribute('disabled'))).toBe(true)
-    })
-    const readmeButtons = screen.getAllByRole('button', { name: 'Readme' })
-    fireEvent.click(readmeButtons.find((button) => !button.hasAttribute('disabled'))!)
-
-    await waitFor(() => {
-      expect(api.getFile).toHaveBeenCalledWith('docs/README.md', 'main', false)
-    })
-  })
 
   it('hydrates a saved file selection and search state from the URL', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file&searchPresentation=expanded&searchQuery=guide')
@@ -1030,14 +1051,14 @@ describe('App', () => {
 
     const tree = await screen.findByRole('tree', { name: /repository files/i })
     expect(await within(tree).findByText('.env')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /open file \.env/i })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /open file \.env/i })).toBeInTheDocument()
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /view options/i }))
     fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /hide dotfiles/i }))
 
     await waitFor(() => {
       expect(within(tree).queryByText('.env')).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /open file \.env/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('row', { name: /open file \.env/i })).not.toBeInTheDocument()
     })
     expect(window.location.search).toContain('hideDotfiles=true')
   })
@@ -1211,7 +1232,7 @@ describe('App', () => {
   it('toggles the theme and persists the preference', async () => {
     renderWithClient()
 
-    const toggle = await screen.findByRole('switch', { name: /toggle dark theme/i })
+    const toggle = await screen.findByRole('button', { name: /toggle dark theme/i })
     fireEvent.click(toggle)
 
     await waitFor(() => {
@@ -1223,8 +1244,8 @@ describe('App', () => {
   it('shows an icon on the Light/Dark Theme control', async () => {
     renderWithClient()
 
-    const toggle = await screen.findByRole('switch', { name: /toggle dark theme/i })
-    expect(toggle.closest('label')?.querySelector('svg')).toBeInTheDocument()
+    const toggle = await screen.findByRole('button', { name: /toggle dark theme/i })
+    expect(toggle.querySelector('svg')).toBeInTheDocument()
   })
 
   it('updates the repository-local git identity from the header dialog', async () => {
@@ -1298,7 +1319,6 @@ describe('App', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /expand repository details/i }))
     expect(screen.queryByRole('button', { name: /^commit$/i })).not.toBeInTheDocument()
-    expect(api.commitChanges).not.toHaveBeenCalled()
   })
 
   it('does not expose commit actions in the expanded repository context', async () => {
@@ -1324,19 +1344,11 @@ describe('App', () => {
         remoteName: 'origin',
       },
     }))
-    vi.mocked(api.syncWithRemote).mockResolvedValue({
-      ok: true,
-      status: 'pushed',
-      message: 'Pushed main to origin/main.',
-      aheadCount: 0,
-      behindCount: 0,
-    })
 
     renderWithClient()
 
     fireEvent.click(await screen.findByRole('button', { name: /expand repository details/i }))
     expect(screen.queryByRole('button', { name: /push to remote|sync with remote/i })).not.toBeInTheDocument()
-    expect(api.syncWithRemote).not.toHaveBeenCalled()
   })
 
   it('opens search from the compact trigger only', async () => {
@@ -1660,7 +1672,9 @@ describe('App', () => {
       expect(screen.getByRole('combobox', { name: /branch selector/i })).toHaveValue('release')
     })
     // Checkout, the follow-up sync check and the folder view render in sequence; allow a slow runner.
-    expect(await screen.findByRole('heading', { name: 'docs' }, { timeout: 5000 })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('navigation', { name: 'Path' }).querySelector('[aria-current="page"]')).toHaveTextContent('docs')
+    }, { timeout: 5000 })
     expect(await screen.findByText(/moved you to docs/i)).toBeInTheDocument()
     expect(api.getSyncStatus).toHaveBeenCalledWith('docs/guide.md', 'release')
   })
@@ -1734,7 +1748,7 @@ describe('App', () => {
   it('creates a folder from the current folder view', async () => {
     renderWithClient()
 
-    fireEvent.click(await screen.findByRole('button', { name: /open folder docs/i }))
+    fireEvent.doubleClick(await screen.findByRole('row', { name: /open folder docs/i }))
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /folder actions/i }))
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: /new folder here/i }))
@@ -1752,7 +1766,7 @@ describe('App', () => {
   it('requires exact typed confirmation before deleting a folder', async () => {
     renderWithClient()
 
-    fireEvent.click(await screen.findByRole('button', { name: /open folder docs/i }))
+    fireEvent.doubleClick(await screen.findByRole('row', { name: /open folder docs/i }))
     await userEvent.setup().click(await screen.findByRole('button', { name: /folder actions/i }))
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: /^delete folder$/i }))
 
@@ -1804,7 +1818,7 @@ describe('App', () => {
     expect(await screen.findByText(/root readme/i)).toBeInTheDocument()
   }, 15000)
 
-  it('opens the picker page and footer in picker mode', async () => {
+  it('opens the picker page in picker mode', async () => {
     vi.mocked(api.getInfo).mockResolvedValueOnce({
       name: '',
       path: '/tmp',
@@ -1820,7 +1834,6 @@ describe('App', () => {
     renderWithClient()
 
     expect(await screen.findByText(/choose what gitlocal should open/i)).toBeInTheDocument()
-    expect(screen.getByText(`v${APP_VERSION.version}`)).toBeInTheDocument()
   })
 
   it('toggles the theme from the picker page header', async () => {
@@ -2350,10 +2363,9 @@ describe('App', () => {
 
       const parentFolderButtons = await screen.findAllByRole('button', { name: 'Parent Folder' })
       fireEvent.click(parentFolderButtons[0])
-      const dialog = await screen.findByRole('dialog')
-      fireEvent.click(within(dialog).getByRole('button', { name: /open parent folder/i }))
 
-      expect(await screen.findByText('Opened vendor.')).toBeInTheDocument()
+      await waitFor(() => expect(api.showParentFolder).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 
@@ -2393,28 +2405,13 @@ describe('App', () => {
       renderWithClient()
 
       const parentFolderButtons = await screen.findAllByRole('button', { name: 'Parent Folder' })
-      expect(parentFolderButtons[0]).toHaveAttribute('title', 'Go to parent folder')
+      expect(parentFolderButtons[0]).toHaveAttribute('title', 'Enclosing folder (Ctrl+Up)')
       fireEvent.click(parentFolderButtons[0])
 
-      expect(await screen.findByText('Opened tmp.')).toBeInTheDocument()
+      await waitFor(() => expect(api.showParentFolder).toHaveBeenCalledTimes(1))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('names the filesystem root when Parent Folder lands on it', async () => {
-      window.history.replaceState(null, '', '/')
-      vi.mocked(api.showParentFolder).mockResolvedValueOnce({
-        ok: true,
-        error: '',
-        rootPath: '/',
-        selectedPath: '',
-        selectedPathType: 'none',
-      })
-      renderWithClient()
-
-      fireEvent.click((await screen.findAllByRole('button', { name: 'Parent Folder' }))[0])
-
-      expect(await screen.findByText('Opened /.')).toBeInTheDocument()
-    })
 
     it('shows a visible New folder button that starts creating a folder', async () => {
       const user = userEvent.setup()

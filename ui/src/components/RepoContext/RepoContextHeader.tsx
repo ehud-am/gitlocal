@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import type { BackgroundChangeNotice, Branch, ChangedFilesResponse, ChangedFileItem, RepoInfo, RepoLocationResponse, RepoSummaryResponse, RepoSyncState, ViewerPathType } from '../../types'
+import type { BackgroundChangeNotice, Branch, ChangedFilesResponse, ChangedFileItem, RepoInfo, RepoSummaryResponse, RepoSyncState, ViewerPathType } from '../../types'
+import PathBar from './PathBar'
 import { describeRepoSyncState } from '../../lib/sync'
 import { pluralize } from '../../lib/utils'
 import { Button } from '../ui/button'
@@ -24,16 +25,9 @@ interface Props {
   onOpenChangedFiles?: () => void
   onCloseChangedFiles?: () => void
   onOpenChangedFile?: (item: ChangedFileItem) => void
+  onOpenLocation: (absolutePath: string) => void
   branchDisabled?: boolean
   branchSwitchDialog?: ReactNode
-  onNavigateHome?: () => void
-  repoLocation?: RepoLocationResponse
-  onNavigateReadme?: () => void
-}
-
-function buildDisplayPath(info?: RepoInfo, selectedPath?: string): string {
-  if (!info?.path) return ''
-  return selectedPath ? `${info.path}/${selectedPath}` : info.path
 }
 
 function branchLabel(branch: Branch): string {
@@ -74,83 +68,12 @@ function EditIcon() {
   )
 }
 
-function HomeIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M8 2 2 7v7h4V9.5h4V14h4V7L8 2Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function ReadmeIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M3 2.5h6.5L13 6v7.5H3V2.5Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path d="M5.5 8h5M5.5 10.5h5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 function CloseIcon() {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
       <path d="M4 4L12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M12 4L4 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
-  )
-}
-
-function ResponsiveNavButton({
-  icon,
-  label,
-  onClick,
-  disabled,
-}: {
-  icon: ReactNode
-  label: string
-  onClick: () => void
-  disabled: boolean
-}) {
-  return (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        className="h-7 w-7 xl:hidden"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        title={label}
-      >
-        {icon}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="hidden h-7 gap-1 px-2 text-[11px] xl:inline-flex"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        title={label}
-      >
-        {icon}
-        {label}
-      </Button>
-    </>
   )
 }
 
@@ -172,14 +95,11 @@ export default function RepoContextHeader({
   onOpenChangedFiles,
   onCloseChangedFiles,
   onOpenChangedFile,
+  onOpenLocation,
   branchDisabled = false,
   branchSwitchDialog,
-  onNavigateHome,
-  repoLocation,
-  onNavigateReadme,
 }: Props) {
   const [detailsExpanded, setDetailsExpanded] = useState(false)
-  const displayPath = buildDisplayPath(info, selectedPath)
   const gitUser = info?.gitContext?.user
   const remote = info?.gitContext?.remote
   const remoteWebUrl = remote?.webUrl ?? ''
@@ -190,208 +110,173 @@ export default function RepoContextHeader({
   const isStaleUpToDateBadge = repoSync?.mode === 'up-to-date' && changeSummary > 0
   const showSyncBadge = Boolean(repoSyncBadge) && !isStaleUpToDateBadge
   const isGitRepo = Boolean(info?.isGitRepo)
-  const repoName = info?.name || (isGitRepo ? 'Repository' : 'Folder')
-  const hasActivePath = selectedPathType !== 'none' && Boolean(selectedPath)
-  const homeEnabled = Boolean(repoLocation?.repositoryRootPath) && !repoLocation?.isRepositoryRoot
-  const readmeEnabled = Boolean(repoLocation?.homeReadmePath)
-  const hasTags = isGitRepo || Boolean(remote) || showSyncBadge || changeSummary > 0
-  const hasNavActions = isGitRepo && (Boolean(onNavigateHome) || Boolean(onNavigateReadme))
+  const branchOptions = branches ?? []
+  const changeLabel = pluralize(changeSummary, 'local change', 'local changes')
 
+  // One slim row (path bar, git state, branch, search) instead of a title card: the content
+  // below gets the height back, and the details stay one click away.
   return (
-    <section className="repo-context-header overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] shadow-sm">
-      <div className="flex flex-col gap-1.5 px-4 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--muted-foreground)]">
-              {isGitRepo ? 'Repository' : 'Folder'}
-            </p>
-            <h1 className="truncate text-[20px] leading-tight font-semibold text-[var(--foreground)]">
-              {repoName}
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isGitRepo ? (
-              <label className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)]">
-                <span className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">
-                  Branch
-                </span>
-                <select
-                  className="min-w-[150px] border-0 bg-transparent text-sm text-[var(--foreground)] outline-none"
-                  value={branch}
-                  onChange={(event) => onBranchChange(event.target.value)}
-                  aria-label="branch selector"
-                  disabled={branchDisabled || (branches ?? []).length === 0}
+    <section className="repo-context-header rounded-md border border-[var(--border)] bg-[var(--card)] shadow-sm" aria-label={isGitRepo ? 'Repository' : 'Folder'}>
+      <div className="flex min-h-10 items-center gap-2 px-2 py-1">
+        <h1 className="sr-only">{info?.name || (isGitRepo ? 'Repository' : 'Folder')}</h1>
+        <PathBar
+          rootPath={info?.path ?? ''}
+          isGitRepo={isGitRepo}
+          selectedPath={selectedPath}
+          selectedPathType={selectedPathType}
+          onOpenLocation={onOpenLocation}
+        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showSyncBadge && repoSyncBadge ? <MetaTag label={repoSyncBadge.label} icon={repoSyncBadge.icon} tone={repoSyncBadge.tone} compact /> : null}
+          {changeSummary > 0 ? (
+            onOpenChangedFiles ? (
+              <button type="button" className="rounded-full" onClick={onOpenChangedFiles} title="Show changed files" aria-label={`Show changed files (${changeLabel})`}>
+                <MetaTag label={changeLabel} icon="local-change" tone="info" compact />
+              </button>
+            ) : (
+              <MetaTag label={changeLabel} icon="local-change" tone="info" compact />
+            )
+          ) : null}
+          {isGitRepo ? (
+            <select
+              className="repo-branch-select h-7 max-w-[180px] rounded-md border border-[var(--border)] bg-[var(--background)] px-2 text-xs text-[var(--foreground)]"
+              value={branch}
+              onChange={(event) => onBranchChange(event.target.value)}
+              aria-label="branch selector"
+              title={branchOptions.length === 0 ? 'No branches yet: this repository has no commits' : 'Branch'}
+              disabled={branchDisabled || branchOptions.length === 0}
+            >
+              {branchOptions.length === 0 ? <option value="">No commits yet</option> : null}
+              {branchOptions.map((option) => (
+                <option
+                  key={option.trackingRef ?? `${option.scope ?? 'local'}:${option.name}`}
+                  value={(option.scope ?? 'local') === 'remote' ? (option.trackingRef ?? option.name) : option.name}
                 >
-                  {(branches ?? []).map((option) => (
-                    <option
-                      key={option.trackingRef ?? `${option.scope ?? 'local'}:${option.name}`}
-                      value={(option.scope ?? 'local') === 'remote' ? (option.trackingRef ?? option.name) : option.name}
-                    >
-                      {branchLabel(option)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {onOpenSearch ? <SearchTrigger onOpen={onOpenSearch} /> : null}
-          </div>
+                  {branchLabel(option)}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {onOpenSearch ? <SearchTrigger onOpen={onOpenSearch} /> : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            aria-expanded={detailsExpanded}
+            aria-label={detailsExpanded ? `Collapse ${isGitRepo ? 'repository' : 'folder'} details` : `Expand ${isGitRepo ? 'repository' : 'folder'} details`}
+            title={detailsExpanded ? 'Hide details' : 'Show details'}
+            onClick={() => setDetailsExpanded((value) => !value)}
+          >
+            <ChevronIcon expanded={detailsExpanded} />
+          </Button>
         </div>
+      </div>
 
-        {hasTags || hasNavActions ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {isGitRepo ? <MetaTag label="Git" icon="git" tone="neutral" compact /> : null}
-              {remote ? <MetaTag label="Remote" icon="remote" tone="neutral" compact /> : null}
-              {showSyncBadge && repoSyncBadge ? <MetaTag label={repoSyncBadge.label} icon={repoSyncBadge.icon} tone={repoSyncBadge.tone} compact /> : null}
-              {changeSummary > 0 ? (
-                <MetaTag
-                  label={pluralize(changeSummary, 'local change', 'local changes')}
-                  icon="local-change"
-                  tone="info"
-                  compact
-                />
-              ) : null}
-            </div>
+      {activePathNotice ? (
+        <div className="background-change-notice mx-2 mb-2" role="status">
+          <p>{activePathNotice.message}</p>
+          {onOpenChangedFiles ? (
+            <Button type="button" variant="secondary" size="sm" onClick={onOpenChangedFiles}>
+              {activePathNotice.actionLabel ?? 'View changed files'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {isGitRepo && onNavigateHome ? (
-                <ResponsiveNavButton icon={<HomeIcon />} label="Root" onClick={onNavigateHome} disabled={!homeEnabled} />
-              ) : null}
-              {isGitRepo && onNavigateReadme ? (
-                <ResponsiveNavButton icon={<ReadmeIcon />} label="Readme" onClick={onNavigateReadme} disabled={!readmeEnabled} />
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {activePathNotice ? (
-          <div className="background-change-notice" role="status">
-            <p>{activePathNotice.message}</p>
-            {onOpenChangedFiles ? (
-              <Button type="button" variant="secondary" size="sm" onClick={onOpenChangedFiles}>
-                {activePathNotice.actionLabel ?? 'View changed files'}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {changedFiles ? (
-          <section className="changed-files-panel" aria-label="changed files">
-            <div className="changed-files-panel-header">
-              <p className="changed-files-title">Changed files</p>
-              {changedFiles.items.length > 0 ? (
-                <div className="changed-files-panel-actions">
-                  <span>{pluralize(changedFiles.summary.total, 'path')}</span>
-                  {onCloseChangedFiles ? (
-                    <Button type="button" variant="ghost" size="icon" aria-label="Close changed files" onClick={onCloseChangedFiles}>
-                      <CloseIcon />
-                    </Button>
-                  ) : null}
-                </div>
-              ) : onCloseChangedFiles ? (
+      {changedFiles ? (
+        <section className="changed-files-panel mx-2 mb-2" aria-label="changed files">
+          <div className="changed-files-panel-header">
+            <p className="changed-files-title">Changed files</p>
+            <div className="changed-files-panel-actions">
+              {changedFiles.items.length > 0 ? <span>{pluralize(changedFiles.summary.total, 'path')}</span> : null}
+              {onCloseChangedFiles ? (
                 <Button type="button" variant="ghost" size="icon" aria-label="Close changed files" onClick={onCloseChangedFiles}>
                   <CloseIcon />
                 </Button>
               ) : null}
             </div>
-            {changedFiles.items.length > 0 ? (
-              <ul>
-                {changedFiles.items.map((item) => (
-                  <li key={`${item.changeState}:${item.path}`}>
-                    <button type="button" onClick={() => onOpenChangedFile?.(item)}>
-                      <span className="changed-file-path">{item.path}</span>
-                      <span className="changed-file-meta">
-                        {item.changeState}
-                        {item.generatedLocalState !== 'tracked' ? ` · ${item.generatedLocalState}` : ''}
-                        {!item.canOpen ? ' · unavailable' : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No changed files to review.</p>
-            )}
-          </section>
-        ) : null}
-
-        {detailsExpanded ? (
-          <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">
-                {isGitRepo ? 'Local repository' : 'Local folder'}
-              </p>
-              <p className="break-all text-sm text-[var(--foreground)]">{info?.path || 'Not available'}</p>
-            </div>
-            {isGitRepo ? (
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Remote repository</p>
-                {remotePath ? (
-                  remoteWebUrl ? (
-                    <a
-                      className="break-all text-sm text-[var(--primary)] underline-offset-2 hover:underline"
-                      href={remoteWebUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {remotePath}
-                    </a>
-                  ) : (
-                    <p className="break-all text-sm text-[var(--foreground)]">{remotePath}</p>
-                  )
-                ) : (
-                  <p className="text-sm text-[var(--foreground)]">No remote configured</p>
-                )}
-              </div>
-            ) : null}
-            {hasActivePath ? (
-              <div className="space-y-1 sm:col-span-2">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Active path</p>
-                <p className="break-all text-sm text-[var(--foreground)]">{displayPath}</p>
-              </div>
-            ) : null}
-            {isGitRepo ? (
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Git identity</p>
-                  {gitUser?.source ? <MetaTag label="local" icon="user" tone="neutral" compact /> : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <p className="break-all text-sm text-[var(--foreground)]">
-                    {gitUser?.name && gitUser?.email
-                      ? `${gitUser.name} <${gitUser.email}>`
-                      : 'Git user is not configured'}
-                  </p>
-                  {onEditGitIdentity ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0"
-                      onClick={onEditGitIdentity}
-                      aria-label="Edit repository git identity"
-                      title="Edit repository git identity"
-                    >
-                      <EditIcon />
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
           </div>
-        ) : null}
-      </div>
+          {changedFiles.items.length > 0 ? (
+            <ul>
+              {changedFiles.items.map((item) => (
+                <li key={`${item.changeState}:${item.path}`}>
+                  <button type="button" onClick={() => onOpenChangedFile?.(item)}>
+                    <span className="changed-file-path">{item.path}</span>
+                    <span className="changed-file-meta">
+                      {item.changeState}
+                      {item.generatedLocalState !== 'tracked' ? ` · ${item.generatedLocalState}` : ''}
+                      {!item.canOpen ? ' · unavailable' : ''}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No changed files to review.</p>
+          )}
+        </section>
+      ) : null}
 
-      <button
-        type="button"
-        className="flex w-full items-center justify-center border-t border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-[var(--muted-foreground)] transition hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
-        aria-expanded={detailsExpanded}
-        aria-label={detailsExpanded ? `Collapse ${isGitRepo ? 'repository' : 'folder'} details` : `Expand ${isGitRepo ? 'repository' : 'folder'} details`}
-        onClick={() => setDetailsExpanded((value) => !value)}
-      >
-        <ChevronIcon expanded={detailsExpanded} />
-      </button>
+      {detailsExpanded ? (
+        <div className="grid gap-4 border-t border-[var(--border)] px-4 py-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">
+              {isGitRepo ? 'Local repository' : 'Local folder'}
+            </p>
+            <p className="break-all text-sm text-[var(--foreground)]">{info?.path || 'Not available'}</p>
+          </div>
+          {isGitRepo ? (
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Remote repository</p>
+              {remotePath ? (
+                remoteWebUrl ? (
+                  <a
+                    className="break-all text-sm text-[var(--primary)] underline-offset-2 hover:underline"
+                    href={remoteWebUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {remotePath}
+                  </a>
+                ) : (
+                  <p className="break-all text-sm text-[var(--foreground)]">{remotePath}</p>
+                )
+              ) : (
+                <p className="text-sm text-[var(--foreground)]">No remote configured</p>
+              )}
+            </div>
+          ) : null}
+          {isGitRepo ? (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Git identity</p>
+                {gitUser?.source ? <MetaTag label="local" icon="user" tone="neutral" compact /> : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <p className="break-all text-sm text-[var(--foreground)]">
+                  {gitUser?.name && gitUser?.email
+                    ? `${gitUser.name} <${gitUser.email}>`
+                    : 'Git user is not configured'}
+                </p>
+                {onEditGitIdentity ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={onEditGitIdentity}
+                    aria-label="Edit repository git identity"
+                    title="Edit repository git identity"
+                  >
+                    <EditIcon />
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {branchSwitchDialog}
     </section>

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearRecentItems,
+  currentHistoryIndex,
+  pushViewerHistoryEntry,
   clearViewerPath,
   readDefaultReaderPromptPreference,
   readRecentItems,
@@ -201,16 +203,33 @@ describe('viewerState', () => {
     expect(items[0].lastViewedAt).toBeTruthy()
   })
 
-  it('prunes recent items to the latest 12 entries and can clear them', () => {
-    for (let index = 0; index < 14; index += 1) {
+  it('prunes recent items to the latest 40 entries and can clear them', () => {
+    for (let index = 0; index < 42; index += 1) {
       rememberRecentItem({ path: `docs/${index}.md`, type: 'file', label: `${index}.md`, available: true })
     }
 
-    expect(readRecentItems()).toHaveLength(12)
-    expect(readRecentItems()[0].path).toBe('docs/13.md')
+    expect(readRecentItems()).toHaveLength(40)
+    expect(readRecentItems()[0].path).toBe('docs/41.md')
 
     clearRecentItems()
     expect(readRecentItems()).toEqual([])
+  })
+
+  it('keeps the same path from different open folders as separate recent items', () => {
+    rememberRecentItem({ root: '/a', path: 'README.md', type: 'file', label: 'README.md', available: true })
+    rememberRecentItem({ root: '/b', path: 'README.md', type: 'file', label: 'README.md', available: true })
+    rememberRecentItem({ root: '/a', path: 'README.md', type: 'file', label: 'README.md', available: true })
+
+    expect(readRecentItems().map((item) => item.root)).toEqual(['/a', '/b'])
+  })
+
+  it('tags history entries with their position and keeps it when the URL is rewritten', () => {
+    window.history.replaceState(null, '', '/')
+    expect(currentHistoryIndex()).toBe(0)
+    expect(pushViewerHistoryEntry()).toBe(1)
+    writeViewerState({ path: 'docs', pathType: 'dir' })
+    expect(currentHistoryIndex()).toBe(1)
+    expect(window.location.search).toContain('path=docs')
   })
 
   it('persists recently changed items without losing viewed item metadata', () => {

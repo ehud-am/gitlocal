@@ -211,43 +211,16 @@ export interface RepoSyncState {
   remoteName: string
 }
 
-export interface CommitChangesRequest {
-  message: string
-}
-
-export type CommitChangesStatus = 'committed' | 'blocked' | 'failed'
-
-export interface CommitChangesResponse {
-  ok: boolean
-  status: CommitChangesStatus
-  message: string
-  commitHash?: string
-  shortHash?: string
-}
-
-type RemoteSyncStatus = 'pushed' | 'pulled' | 'up-to-date' | 'blocked' | 'failed'
-
-export interface RemoteSyncResponse {
-  ok: boolean
-  status: RemoteSyncStatus
-  message: string
-  aheadCount?: number
-  behindCount?: number
-}
-
-export interface Commit {
-  hash: string
-  shortHash: string
-  author: string
-  date: string
-  message: string
-}
-
 export interface TreeNode {
   name: string
   path: string
   type: 'file' | 'dir'
   localOnly: boolean
+  // Working-tree listings only (the folder view's Size and Date Modified columns).
+  size?: number
+  modifiedAt?: string
+  // A folder that is itself the root of a Git repository.
+  gitRepository?: boolean
   syncState?: FileSyncState
   generatedLocalState?: GeneratedLocalState
 }
@@ -461,6 +434,8 @@ export interface KeyDocumentItem {
 
 /** @public Used by the UI through ui/src/types/index.ts. */
 export interface RecentItem {
+  // Absolute path of the folder GitLocal had open; recent items are listed per open folder.
+  root?: string
   path: string
   type: 'file' | 'folder'
   label: string

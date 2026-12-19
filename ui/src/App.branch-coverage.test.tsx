@@ -14,7 +14,9 @@ vi.mock('./services/viewerState', () => ({
   readViewerState: () => readViewerState(),
   writeViewerState: (...args: unknown[]) => writeViewerState(...args),
   readRecentItems: () => [],
-  rememberRecentItem: vi.fn((item) => item),
+  currentHistoryIndex: () => 0,
+  pushViewerHistoryEntry: () => 1,
+  rememberRecentItem: vi.fn((item) => [item]),
   rememberRecentChangedItems: vi.fn((items) => items),
   readDefaultReaderPromptPreference: () => ({ status: 'not-asked', askedAt: '' }),
   writeDefaultReaderPromptPreference: vi.fn((preference) => preference),
@@ -150,26 +152,7 @@ vi.mock('./components/Picker/PickerPage', () => ({
   default: () => <div>picker page</div>,
 }))
 
-vi.mock('./components/AppFooter', () => ({
-  default: ({ version }: { version: string }) => <div>footer:{version}</div>,
-}))
-
 vi.mock('./components/AppDialogs', () => ({
-  RepoBoundaryDialog: (props: {
-    open: boolean
-    pending: boolean
-    onOpenChange: (open: boolean) => void
-    onConfirm: () => void
-  }) => (
-    props.open ? (
-      <div data-testid="repo-boundary-dialog">
-        <span>{props.pending ? 'pending' : 'idle'}</span>
-        <button type="button" onClick={() => props.onOpenChange(false)}>close-boundary</button>
-        <button type="button" onClick={() => props.onOpenChange(true)}>reopen-boundary</button>
-        <button type="button" onClick={props.onConfirm}>confirm-boundary</button>
-      </div>
-    ) : null
-  ),
   GitIdentityDialog: (props: {
     open: boolean
     pending: boolean
@@ -236,8 +219,6 @@ vi.mock('./services/api', () => ({
     showParentFolder: vi.fn(),
     getTree: vi.fn(),
     getBranches: vi.fn(),
-    getCommits: vi.fn(),
-    commitChanges: vi.fn(),
     getFile: vi.fn(),
     createFile: vi.fn(),
     updateFile: vi.fn(),
@@ -250,7 +231,6 @@ vi.mock('./services/api', () => ({
     getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
-    syncWithRemote: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
@@ -396,20 +376,6 @@ describe('App branch coverage', () => {
       ok: false,
       status: 'blocked',
       message: 'Switch blocked.',
-    })
-    vi.mocked(api.commitChanges).mockResolvedValue({
-      ok: true,
-      status: 'committed',
-      message: 'Committed.',
-      commitHash: 'abc1234567',
-      shortHash: 'abc1234',
-    })
-    vi.mocked(api.syncWithRemote).mockResolvedValue({
-      ok: true,
-      status: 'up-to-date',
-      message: 'Already up to date.',
-      aheadCount: 0,
-      behindCount: 0,
     })
     vi.mocked(api.updateGitIdentity).mockResolvedValue({
       ok: true,
@@ -582,7 +548,7 @@ describe('App branch coverage', () => {
     expect(screen.getByTestId('content-props')).toHaveTextContent('"selectedPathType":"file"')
   })
 
-  it('covers boundary dialog callbacks plus identity pending guards without header commit actions', async () => {
+  it('covers parent folder errors plus identity pending guards', async () => {
     const identityRequest = deferred<Awaited<ReturnType<typeof api.updateGitIdentity>>>()
     vi.mocked(api.updateGitIdentity).mockReturnValue(identityRequest.promise)
     vi.mocked(api.showParentFolder).mockResolvedValueOnce({ ok: false, error: '', message: '' })
@@ -590,11 +556,6 @@ describe('App branch coverage', () => {
     renderApp()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Parent Folder' }))
-    fireEvent.click(screen.getByRole('button', { name: 'close-boundary' }))
-    expect(screen.queryByTestId('repo-boundary-dialog')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Parent Folder' }))
-    fireEvent.click(screen.getByRole('button', { name: 'confirm-boundary' }))
     expect(await screen.findByText(/could not open the parent folder/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'open-identity' }))
@@ -616,21 +577,8 @@ describe('App branch coverage', () => {
       expect(screen.queryByTestId('identity-dialog')).not.toBeInTheDocument()
     })
 
-    expect(api.commitChanges).not.toHaveBeenCalled()
   })
 
-  it('ignores a redundant open signal from the repo boundary dialog while it is already open', async () => {
-    renderApp()
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Parent Folder' }))
-    expect(await screen.findByTestId('repo-boundary-dialog')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'reopen-boundary' }))
-    expect(screen.getByTestId('repo-boundary-dialog')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'close-boundary' }))
-    expect(screen.queryByTestId('repo-boundary-dialog')).not.toBeInTheDocument()
-  })
 
   it('ignores a redundant open signal from the folder delete dialog while it is already open', async () => {
     vi.mocked(api.getFolderDeletePreview).mockResolvedValueOnce({

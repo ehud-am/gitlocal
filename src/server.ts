@@ -6,14 +6,11 @@ import {
   infoHandler,
   branchesHandler,
   branchSwitchHandler,
-  commitChangesHandler,
-  commitsHandler,
   gitContextHandler,
   gitIdentitySshKeysHandler,
   gitIdentitySshKeyValidateHandler,
   gitIdentityUpdateHandler,
   readmeHandler,
-  remoteSyncHandler,
   repositoryOpenHandler,
   repositoryParentFolderHandler,
   repositoryChangesHandler,
@@ -329,13 +326,10 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.put('/api/default-reader-preference', defaultReaderPreferenceUpdateHandler)
   app.get('/api/branches', branchesHandler)
   app.post('/api/branches/switch', branchSwitchHandler)
-  app.post('/api/git/commit', commitChangesHandler)
   app.get('/api/git/context', gitContextHandler)
   app.get('/api/git/identity/ssh-keys', gitIdentitySshKeysHandler)
   app.post('/api/git/identity/ssh-key/validate', gitIdentitySshKeyValidateHandler)
   app.put('/api/git/identity', gitIdentityUpdateHandler)
-  app.post('/api/git/sync', remoteSyncHandler)
-  app.get('/api/commits', commitsHandler)
   app.get('/api/readme', readmeHandler)
   app.get('/api/tree', treeHandler)
   app.get('/api/file', fileHandler)

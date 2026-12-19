@@ -13,6 +13,7 @@ import {
   readWorkingTreeFile,
   resolveCurrentBranch,
   validateRepo,
+  withEntryStats,
   writeWorkingTreeTextFile,
 } from '../git/repo.js'
 import { listDir, listWorkingTreeDir } from '../git/tree.js'
@@ -62,8 +63,9 @@ export async function treeHandler(c: Context<{ Variables: Variables }>): Promise
   const path = c.req.query('path') ?? ''
   const branch = c.req.query('branch') ?? 'HEAD'
   const isGitRepo = validateRepo(repoPath)
-  const nodes = !isGitRepo || isWorkingTreeBranch(repoPath, branch) ? listWorkingTreeDir(repoPath, path) : listDir(repoPath, branch, path)
-  const responseNodes = isGitRepo && isWorkingTreeBranch(repoPath, branch) ? applyFileSyncStates(repoPath, nodes) : nodes
+  const workingTree = !isGitRepo || isWorkingTreeBranch(repoPath, branch)
+  const nodes = workingTree ? withEntryStats(repoPath, listWorkingTreeDir(repoPath, path)) : listDir(repoPath, branch, path)
+  const responseNodes = isGitRepo && workingTree ? applyFileSyncStates(repoPath, nodes) : nodes
   return c.json(responseNodes)
 }
 

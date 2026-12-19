@@ -314,9 +314,35 @@ describe('FileTree', () => {
       expect(screen.getByText('main.go')).toBeInTheDocument()
     })
 
-    // Collapse folder
-    fireEvent.click(screen.getByText('src'))
+    // Collapse folder from its disclosure arrow
+    fireEvent.click(screen.getByTestId('tree-disclosure'))
 
+    await waitFor(() => {
+      expect(screen.queryByText('main.go')).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps an expanded folder open when its name opens it, and collapses it once it is the open folder', async () => {
+    mockedApi.getTree
+      .mockResolvedValueOnce([{ name: 'src', path: 'src', type: 'dir', localOnly: false }])
+      .mockResolvedValueOnce([{ name: 'main.go', path: 'src/main.go', type: 'file', localOnly: false }])
+    const onSelect = vi.fn()
+    const client = makeQueryClient()
+
+    const { rerender } = renderWithClient(<FileTree {...defaultProps} onSelect={onSelect} />, client)
+
+    fireEvent.click(await screen.findByText('src'))
+    expect(await screen.findByText('main.go')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('src'))
+    expect(screen.getByText('main.go')).toBeInTheDocument()
+    expect(onSelect).toHaveBeenCalledWith('src', 'dir', false)
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <FileTree {...defaultProps} onSelect={onSelect} selectedPath="src" selectedPathType="dir" />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByText('src'))
     await waitFor(() => {
       expect(screen.queryByText('main.go')).not.toBeInTheDocument()
     })
@@ -343,7 +369,7 @@ describe('FileTree', () => {
       expect(screen.getByText('main.go')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByText('src'))
+    fireEvent.click(screen.getByTestId('tree-disclosure'))
     await waitFor(() => {
       expect(screen.queryByText('main.go')).not.toBeInTheDocument()
     })

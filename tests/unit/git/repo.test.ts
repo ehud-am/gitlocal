@@ -987,33 +987,6 @@ describe('getBranches', () => {
   })
 })
 
-describe('getCommits', () => {
-  it('returns commits with required fields', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      const branch = getBranches(dir).find((b) => b.isCurrent)!.name
-      const commits = getCommits(dir, branch, 10)
-      expect(commits.length).toBeGreaterThan(0)
-      expect(commits[0].hash).toHaveLength(40)
-      expect(commits[0].shortHash).toHaveLength(7)
-      expect(commits[0].author).toBe('Test User')
-      expect(commits[0].message).toBe('initial commit')
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('respects the limit parameter', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      const branch = getBranches(dir).find((b) => b.isCurrent)!.name
-      const commits = getCommits(dir, branch, 1)
-      expect(commits.length).toBeLessThanOrEqual(1)
-    } finally {
-      cleanup()
-    }
-  })
-})
 
 describe('findReadme', () => {
   it('finds README.md case-insensitively', () => {
@@ -1054,29 +1027,6 @@ describe('getBranches — failure paths', () => {
   })
 })
 
-describe('getCommits — failure paths', () => {
-  it('returns empty array for an invalid branch', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      const result = getCommits(dir, 'nonexistent-branch-xyz', 5)
-      expect(result).toEqual([])
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('caps limit at 100', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      const branch = getBranches(dir).find((b) => b.isCurrent)!.name
-      const result = getCommits(dir, branch, 200)
-      // Should not throw; limit is capped internally
-      expect(Array.isArray(result)).toBe(true)
-    } finally {
-      cleanup()
-    }
-  })
-})
 
 describe('findReadme — no readme', () => {
   it('returns empty string when no README file exists', () => {
@@ -1493,296 +1443,17 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('creates a local commit from working-tree changes', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'README.md'), '# updated')
-      const result = commitWorkingTreeChanges(dir, 'Save work')
-      expect(result).toEqual(expect.objectContaining({
-        ok: true,
-        status: 'committed',
-        shortHash: expect.any(String),
-      }))
-      expect(git(dir, 'log', '-1', '--pretty=%s')).toBe('Save work')
-    } finally {
-      cleanup()
-    }
-  })
 
-  it('blocks commits when no repository is open or the message is blank', () => {
-    expect(commitWorkingTreeChanges(join(tmpdir(), 'missing-commit-repo'), 'Save work')).toEqual({
-      ok: false,
-      status: 'blocked',
-      message: 'No git repository is currently open.',
-    })
 
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'README.md'), '# updated')
-      expect(commitWorkingTreeChanges(dir, '   ')).toEqual({
-        ok: false,
-        status: 'blocked',
-        message: 'Enter a commit message before committing changes.',
-      })
-    } finally {
-      cleanup()
-    }
-  })
 
-  it('surfaces commit failures from git', () => {
-    const originalHome = process.env.HOME
-    const isolatedKeys = [
-      'GIT_AUTHOR_NAME',
-      'GIT_AUTHOR_EMAIL',
-      'GIT_COMMITTER_NAME',
-      'GIT_COMMITTER_EMAIL',
-      'EMAIL',
-      'GIT_CONFIG_COUNT',
-      'GIT_CONFIG_GLOBAL',
-      'GIT_CONFIG_SYSTEM',
-      'GIT_CONFIG_NOSYSTEM',
-      'XDG_CONFIG_HOME',
-      ...Object.keys(process.env).filter((key) => key.startsWith('GIT_CONFIG_KEY_') || key.startsWith('GIT_CONFIG_VALUE_')),
-    ]
-    const originalValues = new Map<string, string | undefined>(
-      isolatedKeys.map((key) => [key, process.env[key]]),
-    )
-    const homeDir = mkdtempSync(join(tmpdir(), 'gitlocal-commit-failure-home-'))
-    const dir = mkdtempSync(join(tmpdir(), 'gitlocal-commit-failure-'))
-    spawnSync('git', ['init'], { cwd: dir, env: isolatedGitEnv() })
-    writeFileSync(join(dir, 'README.md'), '# missing identity')
 
-    try {
-      process.env.HOME = homeDir
-      for (const key of isolatedKeys) {
-        delete process.env[key]
-      }
-      process.env.GIT_CONFIG_NOSYSTEM = '1'
-      process.env.GIT_CONFIG_GLOBAL = '/dev/null'
-      process.env.XDG_CONFIG_HOME = homeDir
-      spawnSync('git', ['config', 'user.useConfigOnly', 'true'], { cwd: dir })
-      const result = commitWorkingTreeChanges(dir, 'Will fail')
-      expect(result).toEqual(expect.objectContaining({
-        ok: false,
-        status: 'failed',
-      }))
-    } finally {
-      process.env.HOME = originalHome
-      for (const key of isolatedKeys) {
-        const value = originalValues.get(key)
-        if (value === undefined) {
-          delete process.env[key]
-        } else {
-          process.env[key] = value
-        }
-      }
-      rmSync(homeDir, { recursive: true, force: true })
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
 
-  it('pushes ahead-only branches and fast-forward pulls behind-only branches', () => {
-    const remote = makeBareRepo('gitlocal-sync-roundtrip-')
-    const first = makeGitRepo()
-    const secondParent = mkdtempSync(join(tmpdir(), 'gitlocal-sync-second-'))
-    const second = join(secondParent, 'clone')
 
-    try {
-      const branch = getCurrentBranch(first.dir)
-      git(first.dir, 'remote', 'add', 'origin', remote.dir)
-      git(first.dir, 'push', '-u', 'origin', branch)
 
-      writeFileSync(join(first.dir, 'notes.txt'), 'push me')
-      git(first.dir, 'add', 'notes.txt')
-      git(first.dir, 'commit', '-m', 'ahead commit')
-      expect(syncCurrentBranchWithRemote(first.dir)).toEqual(expect.objectContaining({
-        ok: true,
-        status: 'pushed',
-      }))
 
-      spawnSync('git', ['clone', '--branch', branch, remote.dir, second], { encoding: 'utf-8' })
-      spawnSync('git', ['config', 'user.email', 'test@test.com'], { cwd: second })
-      spawnSync('git', ['config', 'user.name', 'Test User'], { cwd: second })
-      writeFileSync(join(second, 'README.md'), '# pulled')
-      spawnSync('git', ['add', 'README.md'], { cwd: second })
-      spawnSync('git', ['commit', '-m', 'behind commit'], { cwd: second })
-      spawnSync('git', ['push'], { cwd: second })
 
-      expect(syncCurrentBranchWithRemote(first.dir)).toEqual(expect.objectContaining({
-        ok: true,
-        status: 'pulled',
-      }))
-      expect(readWorkingTreeFile(first.dir, 'README.md')?.toString('utf-8')).toBe('# pulled')
-    } finally {
-      rmSync(secondParent, { recursive: true, force: true })
-      first.cleanup()
-      remote.cleanup()
-    }
-  })
 
-  it('reports up-to-date branches when local and upstream already match', () => {
-    const remote = makeBareRepo('gitlocal-sync-clean-')
-    const repo = makeGitRepo()
 
-    try {
-      const branch = getCurrentBranch(repo.dir)
-      git(repo.dir, 'remote', 'add', 'origin', remote.dir)
-      git(repo.dir, 'push', '-u', 'origin', branch)
-
-      expect(syncCurrentBranchWithRemote(repo.dir)).toEqual(expect.objectContaining({
-        ok: true,
-        status: 'up-to-date',
-        aheadCount: 0,
-        behindCount: 0,
-      }))
-    } finally {
-      repo.cleanup()
-      remote.cleanup()
-    }
-  })
-
-  it('blocks sync when the repository has no named current branch yet', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'gitlocal-sync-headless-'))
-    spawnSync('git', ['init'], { cwd: dir })
-    spawnSync('git', ['config', 'user.email', 'test@test.com'], { cwd: dir })
-    spawnSync('git', ['config', 'user.name', 'Test User'], { cwd: dir })
-
-    try {
-      expect(syncCurrentBranchWithRemote(dir)).toEqual({
-        ok: false,
-        status: 'blocked',
-        message: 'Sync is only available on a named current branch.',
-      })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  it('blocks sync when no repository is currently open', () => {
-    expect(syncCurrentBranchWithRemote(join(tmpdir(), 'missing-sync-repo'))).toEqual({
-      ok: false,
-      status: 'blocked',
-      message: 'No git repository is currently open.',
-    })
-  })
-
-  it('blocks sync when the current branch does not track an upstream remote', () => {
-    const repo = makeGitRepo()
-
-    try {
-      expect(syncCurrentBranchWithRemote(repo.dir)).toEqual({
-        ok: false,
-        status: 'blocked',
-        message: 'This branch does not have an upstream remote to sync with.',
-      })
-    } finally {
-      repo.cleanup()
-    }
-  })
-
-  it('surfaces fetch failures before attempting sync actions', () => {
-    const remote = makeBareRepo('gitlocal-sync-fetch-failure-')
-    const repo = makeGitRepo()
-
-    try {
-      const branch = getCurrentBranch(repo.dir)
-      git(repo.dir, 'remote', 'add', 'origin', remote.dir)
-      git(repo.dir, 'push', '-u', 'origin', branch)
-      remote.cleanup()
-
-      expect(syncCurrentBranchWithRemote(repo.dir)).toEqual(expect.objectContaining({
-        ok: false,
-        status: 'failed',
-      }))
-    } finally {
-      repo.cleanup()
-    }
-  })
-
-  it('blocks sync when fetching prunes the upstream branch away', () => {
-    const remote = makeBareRepo('gitlocal-sync-missing-upstream-')
-    const repo = makeGitRepo()
-
-    try {
-      const branch = getCurrentBranch(repo.dir)
-      git(repo.dir, 'remote', 'add', 'origin', remote.dir)
-      git(repo.dir, 'push', '-u', 'origin', branch)
-      git(remote.dir, 'update-ref', '-d', `refs/heads/${branch}`)
-
-      expect(syncCurrentBranchWithRemote(repo.dir)).toEqual(expect.objectContaining({
-        ok: false,
-        status: 'blocked',
-        message: 'This branch is not in a syncable state.',
-      }))
-    } finally {
-      repo.cleanup()
-      remote.cleanup()
-    }
-  })
-
-  it('blocks sync when local and remote history diverged', () => {
-    const remote = makeBareRepo('gitlocal-sync-diverged-')
-    const first = makeGitRepo()
-    const secondParent = mkdtempSync(join(tmpdir(), 'gitlocal-sync-diverged-second-'))
-    const second = join(secondParent, 'clone')
-
-    try {
-      const branch = getCurrentBranch(first.dir)
-      git(first.dir, 'remote', 'add', 'origin', remote.dir)
-      git(first.dir, 'push', '-u', 'origin', branch)
-
-      writeFileSync(join(first.dir, 'notes.txt'), 'local diverged')
-      git(first.dir, 'add', 'notes.txt')
-      git(first.dir, 'commit', '-m', 'local diverged commit')
-
-      spawnSync('git', ['clone', '--branch', branch, remote.dir, second], { encoding: 'utf-8' })
-      spawnSync('git', ['config', 'user.email', 'test@test.com'], { cwd: second })
-      spawnSync('git', ['config', 'user.name', 'Test User'], { cwd: second })
-      writeFileSync(join(second, 'README.md'), '# remote diverged')
-      spawnSync('git', ['add', 'README.md'], { cwd: second })
-      spawnSync('git', ['commit', '-m', 'remote diverged commit'], { cwd: second })
-      spawnSync('git', ['push'], { cwd: second })
-
-      expect(syncCurrentBranchWithRemote(first.dir)).toEqual(expect.objectContaining({
-        ok: false,
-        status: 'blocked',
-        message: 'Local and remote history diverged. Resolve it manually before syncing in GitLocal.',
-        aheadCount: 1,
-        behindCount: 1,
-      }))
-    } finally {
-      rmSync(secondParent, { recursive: true, force: true })
-      first.cleanup()
-      remote.cleanup()
-    }
-  })
-
-  it('surfaces push failures after a successful fetch', () => {
-    const remote = makeBareRepo('gitlocal-sync-push-failure-')
-    const repo = makeGitRepo()
-
-    try {
-      const branch = getCurrentBranch(repo.dir)
-      git(repo.dir, 'remote', 'add', 'origin', remote.dir)
-      git(repo.dir, 'push', '-u', 'origin', branch)
-
-      writeFileSync(join(remote.dir, 'hooks', 'pre-receive'), '#!/bin/sh\necho "push rejected for test" >&2\nexit 1\n')
-      chmodSync(join(remote.dir, 'hooks', 'pre-receive'), 0o755)
-
-      writeFileSync(join(repo.dir, 'notes.txt'), 'push should fail')
-      git(repo.dir, 'add', 'notes.txt')
-      git(repo.dir, 'commit', '-m', 'ahead but rejected')
-
-      expect(syncCurrentBranchWithRemote(repo.dir)).toEqual(expect.objectContaining({
-        ok: false,
-        status: 'failed',
-        message: expect.stringContaining('push rejected for test'),
-      }))
-    } finally {
-      repo.cleanup()
-      remote.cleanup()
-    }
-  })
 
   it('surfaces ignored directories and their children as local-only entries', () => {
     const { dir, cleanup } = makeGitRepo()
@@ -2054,25 +1725,6 @@ describe('working tree helpers', () => {
     }
   })
 
-  it('blocks GitLocal commits while .env could be included', () => {
-    const { dir, cleanup } = makeGitRepo()
-
-    try {
-      writeFileSync(join(dir, '.env'), 'SECRET=local\n')
-      expect(commitWorkingTreeChanges(dir, 'commit env')).toMatchObject({
-        ok: false,
-        status: 'blocked',
-      })
-
-      writeFileSync(join(dir, '.gitignore'), '.env\n')
-      expect(commitWorkingTreeChanges(dir, 'ignore env')).toMatchObject({
-        ok: true,
-        status: 'committed',
-      })
-    } finally {
-      cleanup()
-    }
-  })
 
   it.skipIf(permissionsIgnored)('surfaces git config write failures when updating repository identity', () => {
     const { dir, cleanup } = makeGitRepo()

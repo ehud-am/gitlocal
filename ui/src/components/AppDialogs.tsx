@@ -10,13 +10,6 @@ import {
 import { Input } from './ui/input'
 import type { SshKeyCandidate } from '../types'
 
-interface RepoBoundaryDialogProps {
-  open: boolean
-  pending: boolean
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-}
-
 interface GitIdentityDialogProps {
   open: boolean
   pending: boolean
@@ -49,34 +42,6 @@ interface FolderDeleteDialogProps {
   onConfirmationNameChange: (value: string) => void
   onCancel: () => void
   onDelete: () => void
-}
-
-export function RepoBoundaryDialog({
-  open,
-  pending,
-  onOpenChange,
-  onConfirm,
-}: RepoBoundaryDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Leave this repository?</DialogTitle>
-          <DialogDescription>
-            GitLocal will open the parent folder, outside the current repository. Branch and change information will no longer show until you open a repository again.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
-            Stay here
-          </Button>
-          <Button type="button" onClick={onConfirm} disabled={pending}>
-            {pending ? 'Opening parent...' : 'Open parent folder'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 export function GitIdentityDialog({

@@ -51,6 +51,7 @@ describe('RepoContextHeader', () => {
         trackedChangeCount={1}
         untrackedChangeCount={0}
         onBranchChange={onBranchChange}
+        onOpenLocation={vi.fn()}
         onEditGitIdentity={onEditGitIdentity}
         onOpenSearch={vi.fn()}
         branchDisabled={false}
@@ -59,10 +60,10 @@ describe('RepoContextHeader', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'gitlocal' })).toBeInTheDocument()
-    expect(screen.getByText('Remote')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Path' })).toHaveTextContent('App.tsx')
     expect(screen.getByText(/2 ahead/i)).toBeInTheDocument()
     expect(screen.getByText(/1 local change/i)).toBeInTheDocument()
-    expect(screen.queryByText('/tmp/gitlocal/src/App.tsx')).not.toBeInTheDocument()
+    expect(screen.queryByText('/tmp/gitlocal')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /open repository search/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^commit$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /sync with remote|push to remote/i })).not.toBeInTheDocument()
@@ -76,7 +77,7 @@ describe('RepoContextHeader', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /expand repository details/i }))
     expect(screen.getByText('Local repository')).toBeInTheDocument()
-    expect(screen.getByText('/tmp/gitlocal/src/App.tsx')).toBeInTheDocument()
+    expect(screen.getByText('/tmp/gitlocal')).toBeInTheDocument()
     expect(screen.getByText('https://github.com/ehud-am/gitlocal')).toBeInTheDocument()
     expect(screen.getByText(/test user <test@example.com>/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'https://github.com/ehud-am/gitlocal' })).toBeInTheDocument()
@@ -89,7 +90,7 @@ describe('RepoContextHeader', () => {
     expect(onEditGitIdentity).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: /collapse repository details/i }))
-    expect(screen.queryByText('/tmp/gitlocal/src/App.tsx')).not.toBeInTheDocument()
+    expect(screen.queryByText('/tmp/gitlocal')).not.toBeInTheDocument()
   })
 
   it('supports remote branch labels, remote display, and has no obvious a11y violations', async () => {
@@ -129,6 +130,7 @@ describe('RepoContextHeader', () => {
           remoteName: '',
         }}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
@@ -164,6 +166,7 @@ describe('RepoContextHeader', () => {
         selectedPath=""
         selectedPathType="none"
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
         branchDisabled
       />,
     )
@@ -241,6 +244,7 @@ describe('RepoContextHeader', () => {
           ],
         }}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
         onOpenChangedFiles={onOpenChangedFiles}
         onCloseChangedFiles={onCloseChangedFiles}
         onOpenChangedFile={onOpenChangedFile}
@@ -303,6 +307,7 @@ describe('RepoContextHeader', () => {
           visibility: { generatedLocalMode: 'hide', hiddenCount: 3 },
         }}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
@@ -337,6 +342,7 @@ describe('RepoContextHeader', () => {
           items: [],
         }}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
         onCloseChangedFiles={onCloseChangedFiles}
       />,
     )
@@ -365,21 +371,19 @@ describe('RepoContextHeader', () => {
         selectedPath="drafts/idea.md"
         selectedPathType="file"
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
-    expect(screen.getByText('Folder')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Folder' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'notes' })).toBeInTheDocument()
     expect(screen.queryByText('Git')).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: /branch selector/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /open repository search/i })).not.toBeInTheDocument()
-    // With no tags and no root/readme controls (non-git folder), the second row collapses entirely.
-    expect(screen.queryByRole('button', { name: 'Root' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Readme' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /expand folder details/i }))
     expect(screen.getByText('Local folder')).toBeInTheDocument()
-    expect(screen.getByText('/tmp/notes/drafts/idea.md')).toBeInTheDocument()
+    expect(screen.getByText('/tmp/notes')).toBeInTheDocument()
     expect(screen.queryByText('Remote repository')).not.toBeInTheDocument()
     expect(screen.queryByText('Git identity')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /collapse folder details/i })).toBeInTheDocument()
@@ -424,6 +428,7 @@ describe('RepoContextHeader', () => {
         trackedChangeCount={2}
         untrackedChangeCount={1}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
@@ -468,6 +473,7 @@ describe('RepoContextHeader', () => {
         trackedChangeCount={0}
         untrackedChangeCount={0}
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
@@ -475,58 +481,6 @@ describe('RepoContextHeader', () => {
     expect(screen.queryByText(/local change/i)).not.toBeInTheDocument()
   })
 
-  it('renders the repo name/search/branch row separately from the tags/root/readme row', () => {
-    render(
-      <RepoContextHeader
-        info={{
-          name: 'gitlocal',
-          path: '/tmp/gitlocal',
-          currentBranch: 'main',
-          isGitRepo: true,
-          pickerMode: false,
-          version: '0.4.9',
-          hasCommits: true,
-          rootEntryCount: 2,
-          gitContext: {
-            user: null,
-            remote: {
-              name: 'origin',
-              fetchUrl: 'git@github.com:ehud-am/gitlocal.git',
-              webUrl: '',
-              selectionReason: 'origin',
-            },
-          },
-        }}
-        branch="main"
-        branches={[{ name: 'main', displayName: 'main', scope: 'local', hasLocalCheckout: true, isCurrent: true }]}
-        selectedPath=""
-        selectedPathType="none"
-        onBranchChange={vi.fn()}
-        onOpenSearch={vi.fn()}
-        onNavigateHome={vi.fn()}
-        onNavigateReadme={vi.fn()}
-        repoLocation={{
-          repositoryRootPath: '/tmp/gitlocal',
-          isRepositoryRoot: false,
-          homeReadmePath: 'README.md',
-          atFilesystemRoot: false,
-        }}
-      />,
-    )
-
-    const heading = screen.getByRole('heading', { name: 'gitlocal' })
-    const nameRow = heading.closest('div')?.parentElement as HTMLElement
-    expect(nameRow.querySelector('select')).toBeInTheDocument()
-    expect(nameRow).toContainElement(screen.getByRole('button', { name: /open repository search/i }))
-    expect(nameRow).not.toHaveTextContent('Remote')
-    expect(nameRow).not.toHaveTextContent('Root')
-
-    const remoteTag = screen.getByText('Remote')
-    const tagsRow = remoteTag.closest('div')?.parentElement as HTMLElement
-    expect(tagsRow).not.toBe(nameRow)
-    expect(tagsRow).toContainElement(screen.getAllByRole('button', { name: 'Root' })[0])
-    expect(tagsRow).toContainElement(screen.getAllByRole('button', { name: 'Readme' })[0])
-  })
 
   it('does not render a Parent Folder button (control lives in the top toolbar)', () => {
     render(
@@ -547,117 +501,49 @@ describe('RepoContextHeader', () => {
         selectedPath=""
         selectedPathType="none"
         onBranchChange={vi.fn()}
+        onOpenLocation={vi.fn()}
       />,
     )
 
     expect(screen.queryByRole('button', { name: 'Parent Folder' })).not.toBeInTheDocument()
   })
 
-  it('renders Home and Readme buttons for a git repo, enabled per repoLocation, and invokes their handlers', () => {
-    const onNavigateHome = vi.fn()
-    const onNavigateReadme = vi.fn()
 
+
+
+  it('opens a path bar folder, and the changed-files list from the change count', () => {
+    const onOpenLocation = vi.fn()
+    const onOpenChangedFiles = vi.fn()
     render(
       <RepoContextHeader
         info={{
           name: 'gitlocal',
-          path: '/tmp/repo/vendor/inner-repo',
+          path: '/tmp/gitlocal',
           currentBranch: 'main',
           isGitRepo: true,
           pickerMode: false,
           version: '0.4.9',
-          hasCommits: true,
-          rootEntryCount: 2,
-          gitContext: null,
-        }}
-        branch="main"
-        branches={[]}
-        selectedPath=""
-        selectedPathType="none"
-        onBranchChange={vi.fn()}
-        onNavigateHome={onNavigateHome}
-        onNavigateReadme={onNavigateReadme}
-        repoLocation={{
-          repositoryRootPath: '/tmp/repo/vendor/inner-repo',
-          isRepositoryRoot: false,
-          homeReadmePath: 'README.md',
-          atFilesystemRoot: false,
-        }}
-      />,
-    )
-
-    const homeButtons = screen.getAllByRole('button', { name: 'Root' })
-    expect(homeButtons).toHaveLength(2)
-    homeButtons.forEach((button) => expect(button).toBeEnabled())
-    fireEvent.click(homeButtons[0])
-    expect(onNavigateHome).toHaveBeenCalledTimes(1)
-
-    const readmeButtons = screen.getAllByRole('button', { name: 'Readme' })
-    expect(readmeButtons).toHaveLength(2)
-    readmeButtons.forEach((button) => expect(button).toBeEnabled())
-    fireEvent.click(readmeButtons[0])
-    expect(onNavigateReadme).toHaveBeenCalledTimes(1)
-  })
-
-  it('disables Home when already at the repository root and disables Readme when there is no home README', () => {
-    render(
-      <RepoContextHeader
-        info={{
-          name: 'gitlocal',
-          path: '/tmp/repo',
-          currentBranch: 'main',
-          isGitRepo: true,
-          pickerMode: false,
-          version: '0.4.9',
-          hasCommits: true,
-          rootEntryCount: 2,
-          gitContext: null,
-        }}
-        branch="main"
-        branches={[]}
-        selectedPath=""
-        selectedPathType="none"
-        onBranchChange={vi.fn()}
-        onNavigateHome={vi.fn()}
-        onNavigateReadme={vi.fn()}
-        repoLocation={{
-          repositoryRootPath: '/tmp/repo',
-          isRepositoryRoot: true,
-          homeReadmePath: '',
-          atFilesystemRoot: false,
-        }}
-      />,
-    )
-
-    screen.getAllByRole('button', { name: 'Root' }).forEach((button) => expect(button).toBeDisabled())
-    screen.getAllByRole('button', { name: 'Readme' }).forEach((button) => expect(button).toBeDisabled())
-  })
-
-  it('does not render Home or Readme buttons for a plain non-git folder even when handlers are provided', () => {
-    render(
-      <RepoContextHeader
-        info={{
-          name: 'notes',
-          path: '/tmp/notes',
-          currentBranch: '',
-          isGitRepo: false,
-          pickerMode: false,
-          version: '0.5.2',
           hasCommits: false,
-          rootEntryCount: 1,
+          rootEntryCount: 2,
           gitContext: null,
         }}
         branch=""
         branches={[]}
-        selectedPath=""
-        selectedPathType="none"
+        selectedPath="docs"
+        selectedPathType="dir"
+        trackedChangeCount={2}
         onBranchChange={vi.fn()}
-        onNavigateHome={vi.fn()}
-        onNavigateReadme={vi.fn()}
+        onOpenLocation={onOpenLocation}
+        onOpenChangedFiles={onOpenChangedFiles}
       />,
     )
 
-    expect(screen.queryByRole('button', { name: 'Root' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Readme' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /gitlocal/ }))
+    expect(onOpenLocation).toHaveBeenCalledWith('/tmp/gitlocal')
+    fireEvent.click(screen.getByRole('button', { name: '/' }))
+    expect(onOpenLocation).toHaveBeenLastCalledWith('/')
+    fireEvent.click(screen.getByRole('button', { name: /show changed files/i }))
+    expect(onOpenChangedFiles).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('combobox', { name: /branch selector/i })).toHaveTextContent('No commits yet')
   })
 })

@@ -649,49 +649,6 @@ pre {
   background: transparent !important;
 }
 
-.app-footer {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem 1rem;
-  border-top: 1px solid var(--border);
-  background: var(--card);
-  padding: 0.6rem 1rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-}
-
-.app-footer-meta {
-  color: var(--muted-foreground);
-}
-
-.app-footer-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--muted-foreground);
-  text-decoration: none;
-  border-radius: 4px;
-  transition: color 0.15s ease;
-}
-
-.app-footer-link .footer-link-icon {
-  flex: 0 0 auto;
-  opacity: 0.85;
-}
-
-.app-footer-link:hover,
-.app-footer-link:focus-visible {
-  color: var(--foreground);
-}
-
-.app-footer-link:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 .file-tree-shell {
   display: flex;
   height: 100%;
@@ -1154,7 +1111,7 @@ pre {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
-  padding: 1rem;
+  padding: 0.75rem;
 }
 
 .markdown-find-highlight {
@@ -1216,22 +1173,12 @@ pre {
   padding: 0;
 }
 
-.content-readme-panel,
-.content-no-readme-panel {
+.content-readme-panel {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
   padding: 1rem;
   margin-top: 0.75rem;
-}
-
-.content-no-readme-panel {
-  color: var(--muted-foreground);
-  font-size: 0.9rem;
-}
-
-.content-no-readme-panel p {
-  margin: 0;
 }
 
 .root-dashboard {
@@ -1518,10 +1465,6 @@ pre {
   text-transform: uppercase;
 }
 
-.content-directory-table th:last-child,
-.content-directory-table td:last-child {
-  width: 34%;
-}
 
 .content-directory-row {
   border-top: 1px solid var(--border);
@@ -1536,13 +1479,7 @@ pre {
   vertical-align: middle;
 }
 
-.content-directory-cell-name {
-  width: 44%;
-}
 
-.content-directory-cell-path {
-  min-width: 0;
-}
 
 .content-directory-entry {
   display: flex;
@@ -1551,61 +1488,21 @@ pre {
   gap: 0.75rem;
 }
 
-.content-directory-link {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.75rem;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
 
-.content-directory-link:hover .content-directory-name,
-.content-directory-link:focus-visible .content-directory-name {
-  color: var(--primary);
-  text-decoration: underline;
-}
 
-.content-directory-badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.18rem 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
 
-.content-directory-badge-dir {
-  background: color-mix(in srgb, var(--accent) 75%, transparent);
-  color: var(--accent-foreground);
-}
 
-.content-directory-badge-file {
-  background: color-mix(in srgb, var(--muted) 85%, transparent);
-  color: var(--muted-foreground);
-}
 
 .content-directory-name {
-  color: var(--foreground);
-  font-weight: 600;
-}
-
-.content-directory-kind {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-
-.content-directory-path {
-  display: block;
+  min-width: 0;
   overflow: hidden;
+  color: var(--foreground);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
 }
+
+
 
 .content-directory-empty {
   padding: 1rem 0 0.25rem;
@@ -2773,4 +2670,157 @@ pre {
 
 .pdf-viewer-page-wrap .textLayer ::selection {
   background: rgba(9, 105, 218, 0.3);
+}
+
+/* Finder-style path bar in the location row */
+.path-bar-list {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.path-bar-list::-webkit-scrollbar {
+  display: none;
+}
+
+.path-bar-item {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.path-bar-separator {
+  color: var(--muted-foreground);
+  padding: 0 0.125rem;
+}
+
+.path-bar-link,
+.path-bar-current {
+  display: inline-flex;
+  max-width: 16rem;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: hidden;
+  border-radius: 4px;
+  padding: 0.2rem 0.35rem;
+  text-overflow: ellipsis;
+}
+
+.path-bar-link {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.path-bar-link:hover,
+.path-bar-link:focus-visible {
+  background: var(--muted);
+  color: var(--foreground);
+  outline: none;
+}
+
+.path-bar-current {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .toolbar-label {
+    display: none;
+  }
+}
+
+/* Finder-style folder list */
+.content-directory-toolbar {
+  align-items: center;
+  min-height: 2rem;
+}
+
+.content-directory-count {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.content-directory-table {
+  table-layout: fixed;
+  font-size: 0.875rem;
+}
+
+.content-directory-row {
+  cursor: default;
+  user-select: none;
+}
+
+.content-directory-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.content-directory-row[aria-selected='true'],
+.content-directory-row[aria-selected='true']:hover {
+  background: color-mix(in srgb, var(--primary) 16%, var(--background));
+}
+
+.content-directory-cell {
+  overflow: hidden;
+  padding: 0.3rem 0.75rem;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-directory-cell-name {
+  color: var(--foreground);
+}
+
+.content-directory-entry {
+  gap: 0.5rem;
+}
+
+.content-directory-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.content-directory-icon-dir {
+  color: var(--primary);
+}
+
+.content-directory-col-date {
+  width: 12.5rem;
+}
+
+.content-directory-col-size {
+  width: 6.5rem;
+}
+
+.content-directory-col-kind {
+  width: 11rem;
+}
+
+@media (max-width: 900px) {
+  .content-directory-col-date,
+  .content-directory-col-size {
+    display: none;
+  }
+}
+
+/* The path bar already shows where a file is: its own header is one slim row of name + actions. */
+.content-file-toolbar {
+  align-items: center;
+}
+
+.content-file-heading {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

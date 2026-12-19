@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
+import { userInfo } from 'node:os'
 import { dirname } from 'node:path'
 import { isPtySupported } from './pty-support.js'
 import { ensureSpawnHelperExecutable } from './spawn-helper.js'
@@ -22,6 +23,7 @@ export interface PtyLike {
 
 interface SpawnPtyOptions {
   shell: string
+  args: string[]
   cwd: string
   cols: number
   rows: number
@@ -35,7 +37,7 @@ export type PtyFactory = (options: SpawnPtyOptions) => Promise<PtyLike>
 // the native binary. The dynamic import here confines that requirement to real PTY spawns only.
 /* v8 ignore start -- native node-pty binary is not loadable in unit tests by design; only exercised via a real shell in integration tests */
 let spawnHelperChecked = false
-const spawnRealPty: PtyFactory = async ({ shell, cwd, cols, rows }) => {
+const spawnRealPty: PtyFactory = async ({ shell, args, cwd, cols, rows }) => {
   const nodePty = await import('node-pty')
   if (!spawnHelperChecked) {
     spawnHelperChecked = true
@@ -46,7 +48,7 @@ const spawnRealPty: PtyFactory = async ({ shell, cwd, cols, rows }) => {
       console.error('Could not check node-pty spawn-helper permissions:', error)
     }
   }
-  return nodePty.spawn(shell, [], {
+  return nodePty.spawn(shell, args, {
     name: TERMINAL_NAME,
     cols,
     rows,
@@ -76,8 +78,30 @@ export function buildPtyEnv(baseEnv: NodeJS.ProcessEnv): Record<string, string> 
   return env
 }
 
-function defaultShellCommand(): string {
-  return process.platform === 'win32' ? 'powershell.exe' : process.env.SHELL || '/bin/sh'
+export interface ShellLaunch {
+  shell: string
+  args: string[]
+}
+
+// Start a login shell, as macOS Terminal and VS Code do: only a login shell reads /etc/zprofile
+// (path_helper) and ~/.zprofile or ~/.bash_profile, where Homebrew, nvm, pyenv and similar tools
+// put themselves on PATH. The macOS app is started by launchd with a bare system PATH, so a
+// non-login shell there could not find tools that work in the user's own terminal.
+export function defaultShellLaunch(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  accountShell: () => string | null | undefined = () => userInfo().shell,
+): ShellLaunch {
+  if (platform === 'win32') return { shell: 'powershell.exe', args: [] }
+  let shell = env.SHELL
+  if (!shell) {
+    try {
+      shell = accountShell() || undefined
+    } catch {
+      shell = undefined
+    }
+  }
+  return { shell: shell || '/bin/sh', args: ['-l'] }
 }
 
 export interface CreateSessionOptions {
@@ -114,7 +138,7 @@ function toPublicSession(session: ManagedSession): TerminalSession {
   }
 }
 
-export function createSessionManager(ptyFactory: PtyFactory, shellCommand: string = defaultShellCommand()) {
+export function createSessionManager(ptyFactory: PtyFactory, shellLaunch: ShellLaunch = defaultShellLaunch()) {
   const sessions = new Map<string, ManagedSession>()
 
   function appendBuffered(session: ManagedSession, chunk: string): void {
@@ -176,7 +200,7 @@ export function createSessionManager(ptyFactory: PtyFactory, shellCommand: strin
 
     let pty: PtyLike
     try {
-      pty = await ptyFactory({ shell: shellCommand, cwd: options.cwd, cols: DEFAULT_COLS, rows: DEFAULT_ROWS })
+      pty = await ptyFactory({ shell: shellLaunch.shell, args: shellLaunch.args, cwd: options.cwd, cols: DEFAULT_COLS, rows: DEFAULT_ROWS })
     } catch (error) {
       sessions.delete(session.id)
       console.error('Failed to spawn terminal PTY:', error)

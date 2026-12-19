@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Finder-style navigation, the same in a git repository and a plain folder:
+  - Back, Forward and Enclosing Folder buttons; Cmd/Ctrl+Up opens the enclosing folder; browser Back/Forward work, also across folders.
+  - A path bar replaces the repository block; each folder in the path opens on click, and the repository root is marked.
+  - The folder view is a list with Name, Date Modified, Size and Kind. Click selects, double-click or Enter opens, arrow keys move. After going up, the folder you came from is selected.
+  - Clicking a folder in the sidebar opens it and expands it; the arrow only expands or collapses.
+  - Git repositories inside a folder are marked; `.git` is hidden everywhere.
+  - Going up from a repository root opens the parent folder without a dialog.
+- More room for content: the repository block, toolbar labels and footer were folded into one slim bar; branch, changes and search sit in it, details open on demand. The footer links moved to the View menu.
+- The terminal starts your login shell (`$SHELL -l`), so it loads the same PATH and tools as your regular terminal.
+- GitLocal uses port 4417 when it is free (`GITLOCAL_PORT` overrides), so the address and the browser's saved state stay the same between runs.
+- Status messages clear after 8 seconds. Recent items are kept per folder (up to 40).
+- Removed unused code: the commit, sync and commit-list API routes, the repository-boundary dialog, and three unused UI dependencies.
+
 ## 0.20.1 - Unreleased
 
 - Release of the 0.20.0 changes below with the macOS app and Homebrew cask. The 0.20.0 GitHub release was published by hand before the release workflow ran; GitHub releases here are immutable, so the macOS app could not be attached to it. 0.20.0 is on npm only.

@@ -35,7 +35,7 @@ describe('global responsive layout styles', () => {
   it('defines folder page layout styles, including the hidden-dotfile count next to the View options dropdown', () => {
     expect(css).toContain('.content-directory-controls')
     expect(css).toContain('.dotfile-toggle-count')
-    expect(css).toContain('.content-no-readme-panel')
+    expect(css).toContain('.content-directory-row[aria-selected=\'true\']')
     expect(css).toContain('.file-tree-shell')
   })
 })

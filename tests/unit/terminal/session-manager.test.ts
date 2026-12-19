@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildPtyEnv, createSessionManager } from '../../../src/terminal/session-manager.js'
+import { buildPtyEnv, createSessionManager, defaultShellLaunch } from '../../../src/terminal/session-manager.js'
+
+const SH = { shell: '/bin/sh', args: ['-l'] }
 import type { PtyLike, PtyFactory } from '../../../src/terminal/session-manager.js'
 
 interface FakePty extends PtyLike {
@@ -59,7 +61,7 @@ describe('session-manager', () => {
       new Promise((resolve) => {
         resolveFactory = resolve
       })
-    const manager = createSessionManager(factory, '/bin/sh')
+    const manager = createSessionManager(factory, SH)
 
     const createPromise = manager.createSession({ cwd: '/tmp' })
     // The session is inserted into the registry before the factory resolves, so 'starting'
@@ -78,7 +80,7 @@ describe('session-manager', () => {
 
   it('never writes anything to the pty on its own — only ever a plain shell', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     await manager.createSession({ cwd: '/tmp' })
 
     pty.emitData('$ ')
@@ -88,7 +90,7 @@ describe('session-manager', () => {
 
   it('flows pty output to subscribers and buffers it for late subscribers', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -105,7 +107,7 @@ describe('session-manager', () => {
 
   it('marks a session exited on pty exit and notifies exit listeners', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -123,7 +125,7 @@ describe('session-manager', () => {
 
   it('keeps an exited session registered while a listener is still attached, and removes it once unsubscribed', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -138,7 +140,7 @@ describe('session-manager', () => {
 
   it('removes a session immediately on exit when nobody is subscribed', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -149,7 +151,7 @@ describe('session-manager', () => {
 
   it('ignores a duplicate exit event once a session is already exited', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -164,7 +166,7 @@ describe('session-manager', () => {
 
   it('closeSession kills a running pty and marks it exited, and returns false for an unknown id', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -184,7 +186,7 @@ describe('session-manager', () => {
 
   it('writeInput and resize forward to the pty only while running, and no-op otherwise', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -204,7 +206,7 @@ describe('session-manager', () => {
 
   it('clamps out-of-range resize dimensions before forwarding to the pty', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -218,7 +220,7 @@ describe('session-manager', () => {
   })
 
   it('rejects session creation once the concurrent session limit is reached', async () => {
-    const manager = createSessionManager(() => Promise.resolve(createFakePty()), '/bin/sh')
+    const manager = createSessionManager(() => Promise.resolve(createFakePty()), SH)
 
     for (let i = 0; i < 20; i++) {
       const result = await manager.createSession({ cwd: '/tmp' })
@@ -232,7 +234,7 @@ describe('session-manager', () => {
   })
 
   it('subscribe returns null for an unknown session id', async () => {
-    const manager = createSessionManager(fakeFactory(createFakePty()), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(createFakePty()), SH)
     expect(manager.subscribe('missing', vi.fn(), vi.fn())).toBeNull()
   })
 
@@ -240,7 +242,7 @@ describe('session-manager', () => {
     const factory: PtyFactory = vi.fn(async () => {
       throw new Error('spawn failed')
     })
-    const manager = createSessionManager(factory, '/bin/sh')
+    const manager = createSessionManager(factory, SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result).toEqual({
       ok: false,
@@ -252,7 +254,7 @@ describe('session-manager', () => {
 
   it('returns pty_unavailable without spawning when the platform is unsupported', async () => {
     const factory = fakeFactory(createFakePty())
-    const manager = createSessionManager(factory, '/bin/sh')
+    const manager = createSessionManager(factory, SH)
     const originalPlatform = process.platform
     Object.defineProperty(process, 'platform', { value: 'aix', configurable: true })
     try {
@@ -270,7 +272,7 @@ describe('session-manager', () => {
 
   it('truncates the buffered output once it exceeds the max buffer size', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -287,7 +289,7 @@ describe('session-manager', () => {
 
   it('keeps the most recent output across many small chunks, capped at the max buffer size', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -324,7 +326,7 @@ describe('session-manager', () => {
 
   it('records a null exit code when the pty reports none', async () => {
     const pty = createFakePty()
-    const manager = createSessionManager(fakeFactory(pty), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(pty), SH)
     const result = await manager.createSession({ cwd: '/tmp' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -340,7 +342,7 @@ describe('session-manager', () => {
       new Promise((resolve) => {
         resolveFactory = resolve
       })
-    const manager = createSessionManager(factory, '/bin/sh')
+    const manager = createSessionManager(factory, SH)
 
     const createPromise = manager.createSession({ cwd: '/tmp' })
     await Promise.resolve()
@@ -358,7 +360,7 @@ describe('session-manager', () => {
   })
 
   it('lists multiple concurrent sessions independently', async () => {
-    const manager = createSessionManager(fakeFactory(createFakePty()), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(createFakePty()), SH)
     const a = await manager.createSession({ cwd: '/tmp/a' })
     const b = await manager.createSession({ cwd: '/tmp/b' })
     expect(a.ok && b.ok).toBe(true)
@@ -368,7 +370,7 @@ describe('session-manager', () => {
   })
 
   it('never recomputes an already-open tab\'s cwd after creation, even as later sessions use a different cwd (FR-012, T040)', async () => {
-    const manager = createSessionManager(fakeFactory(createFakePty()), '/bin/sh')
+    const manager = createSessionManager(fakeFactory(createFakePty()), SH)
     const first = await manager.createSession({ cwd: '/repo/src' })
     expect(first.ok).toBe(true)
     if (!first.ok) return
@@ -384,7 +386,7 @@ describe('session-manager', () => {
     const ptys = Array.from({ length: 6 }, () => createFakePty())
     let nextPty = 0
     const factory: PtyFactory = vi.fn(async () => ptys[nextPty++])
-    const manager = createSessionManager(factory, '/bin/sh')
+    const manager = createSessionManager(factory, SH)
 
     const sessions = []
     for (let i = 0; i < ptys.length; i++) {
@@ -430,5 +432,30 @@ describe('buildPtyEnv', () => {
     expect(buildPtyEnv({}).LANG).toBe('en_US.UTF-8')
     expect(buildPtyEnv({ LC_ALL: 'C.UTF-8' }).LANG).toBeUndefined()
     expect(buildPtyEnv({ LC_CTYPE: 'UTF-8' }).LANG).toBeUndefined()
+  })
+})
+
+describe('defaultShellLaunch', () => {
+  it('starts the user shell as a login shell so profile PATH entries load', () => {
+    expect(defaultShellLaunch('darwin', { SHELL: '/bin/zsh' })).toEqual({ shell: '/bin/zsh', args: ['-l'] })
+    expect(defaultShellLaunch('linux', { SHELL: '/usr/bin/fish' })).toEqual({ shell: '/usr/bin/fish', args: ['-l'] })
+  })
+
+  it('falls back to the account shell, then /bin/sh, when SHELL is unset', () => {
+    expect(defaultShellLaunch('darwin', {}, () => '/bin/zsh')).toEqual({ shell: '/bin/zsh', args: ['-l'] })
+    expect(defaultShellLaunch('darwin', {}, () => null)).toEqual({ shell: '/bin/sh', args: ['-l'] })
+    expect(defaultShellLaunch('linux', {}, () => { throw new Error('no passwd entry') })).toEqual({ shell: '/bin/sh', args: ['-l'] })
+    expect(defaultShellLaunch().args).toEqual(process.platform === 'win32' ? [] : ['-l'])
+  })
+
+  it('uses PowerShell without a login flag on Windows', () => {
+    expect(defaultShellLaunch('win32', { SHELL: '/bin/bash' })).toEqual({ shell: 'powershell.exe', args: [] })
+  })
+
+  it('passes the shell and its arguments to the pty factory', async () => {
+    const calls: unknown[] = []
+    const manager = createSessionManager(async (options) => { calls.push(options); return createFakePty() }, { shell: '/bin/zsh', args: ['-l'] })
+    await manager.createSession({ cwd: '/tmp' })
+    expect(calls[0]).toMatchObject({ shell: '/bin/zsh', args: ['-l'], cwd: '/tmp' })
   })
 })
