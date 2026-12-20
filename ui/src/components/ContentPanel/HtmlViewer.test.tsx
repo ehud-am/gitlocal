@@ -67,7 +67,7 @@ describe('HtmlViewer', () => {
     const root = { scrollHeight: 900 }
     Object.defineProperty(frame, 'contentDocument', {
       configurable: true,
-      get: () => ({ URL: 'about:srcdoc', documentElement: root }),
+      get: () => ({ URL: 'about:srcdoc', documentElement: root, addEventListener: vi.fn() }),
     })
 
     fireEvent.load(frame)
@@ -87,7 +87,7 @@ describe('HtmlViewer', () => {
     const frame = screen.getByTitle('HTML preview') as HTMLIFrameElement
     Object.defineProperty(frame, 'contentDocument', {
       configurable: true,
-      get: () => ({ URL: 'about:srcdoc', documentElement: null }),
+      get: () => ({ URL: 'about:srcdoc', documentElement: null, addEventListener: vi.fn() }),
     })
     fireEvent.load(frame)
     expect(frame.style.height).toBe('')
@@ -103,5 +103,26 @@ describe('HtmlViewer', () => {
     const fresh = screen.getByTitle('HTML preview')
     expect(fresh).not.toBe(frame)
     expect(fresh.getAttribute('srcdoc')).toContain('example.com')
+  })
+
+  it('passes Ctrl+F or Cmd+F typed in the frame on to the app', () => {
+    const listeners: Array<(event: KeyboardEvent) => void> = []
+    render(<HtmlViewer content="<p>x</p>" />)
+    const frame = screen.getByTitle('HTML preview') as HTMLIFrameElement
+    Object.defineProperty(frame, 'contentDocument', {
+      configurable: true,
+      get: () => ({ URL: 'about:srcdoc', documentElement: null, addEventListener: (_type: string, listener: (event: KeyboardEvent) => void) => listeners.push(listener) }),
+    })
+    fireEvent.load(frame)
+    const received = vi.fn()
+    window.addEventListener('keydown', received)
+    const other = new KeyboardEvent('keydown', { key: 'g', ctrlKey: true, cancelable: true })
+    listeners[0](other)
+    expect(received).not.toHaveBeenCalled()
+    const find = new KeyboardEvent('keydown', { key: 'f', metaKey: true, cancelable: true })
+    listeners[0](find)
+    expect(find.defaultPrevented).toBe(true)
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ key: 'f', metaKey: true }))
+    window.removeEventListener('keydown', received)
   })
 })

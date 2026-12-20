@@ -13,7 +13,7 @@ import GoToPathDialog from './components/GoToPath/GoToPathDialog'
 import ReadAloudSettingsDialog from './components/ReadAloud/ReadAloudSettingsDialog'
 import { openReadAloudSettings } from './components/ReadAloud/events'
 import { resolveGoToPath } from './lib/go-to-path'
-import { joinAbsolute, pathInside } from './lib/sidebar-root'
+import { commonFolder, joinAbsolute, parentFolder, pathInside } from './lib/sidebar-root'
 import {
   FolderDeleteDialog,
   GitIdentityDialog,
@@ -198,6 +198,7 @@ export default function App() {
   const savedInitialViewerStateAppliedRef = useRef(false)
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme())
   const [viewerRepoPath, setViewerRepoPath] = useState(initialViewerState.repoPath)
+  const [tabToolbar, setTabToolbar] = useState<HTMLDivElement | null>(null)
   const [sidebarRoot, setSidebarRoot] = useState(initialViewerState.sidebarRoot ?? '')
   // Set before opening a folder the user picked from outside the sidebar (Go to), so the sidebar
   // is rooted at it instead of staying at a folder above it.
@@ -292,19 +293,30 @@ export default function App() {
 
   const gitIdentity = useGitIdentityDialog(info, queryClient, setStatusMessage)
 
-  // As in Finder, the sidebar keeps the folder you started from while you walk into folders and
-  // repositories inside it; the open folder (whose git state the app shows) moves underneath it.
-  // It moves only when you leave it (going up, or opening a folder elsewhere).
+  const hasRepoMismatch = Boolean(info && !info.pickerMode && viewerRepoPath && info.path && viewerRepoPath !== info.path)
+
+  // The sidebar's top folder, as in Finder: it is the folder you started from, and it stays while
+  // you walk into folders and repositories below it (the open folder, whose git state the app
+  // shows, moves underneath it). Going above it moves it up to where you went; opening a folder
+  // elsewhere (or Go to) moves it there. "Focus sidebar here" sets it to any folder, also one
+  // inside the open repository.
   const openRoot = info && !info.pickerMode ? info.path : ''
+  const currentFolder = !openRoot || hasRepoMismatch
+    ? ''
+    : joinAbsolute(openRoot, selectedPathType === 'file' ? selectedPath.split('/').slice(0, -1).join('/') : selectedPathType === 'dir' ? selectedPath : '')
   useEffect(() => {
-    if (!openRoot) return
+    if (!currentFolder) return
     const reset = resetSidebarRootRef.current
     resetSidebarRootRef.current = false
-    setSidebarRoot((current) => (!reset && pathInside(current, openRoot) !== null ? current : openRoot))
-  }, [openRoot])
+    setSidebarRoot((current) => {
+      if (reset || !current) return openRoot
+      if (pathInside(current, currentFolder) !== null) return current
+      return pathInside(openRoot, current) !== null ? commonFolder(current, currentFolder) : openRoot
+    })
+  }, [currentFolder, openRoot])
   const sidebarRootPrefix = (sidebarRoot && openRoot && pathInside(sidebarRoot, openRoot)) || ''
-
-  const hasRepoMismatch = Boolean(info && !info.pickerMode && viewerRepoPath && info.path && viewerRepoPath !== info.path)
+  // The sidebar is focused on a folder inside the open folder: tree paths are relative to it.
+  const sidebarSubRoot = (sidebarRoot && openRoot && pathInside(openRoot, sidebarRoot)) || ''
 
   const { data: branches } = useQuery({
     queryKey: ['branches'],
@@ -1430,6 +1442,33 @@ export default function App() {
   const visibleSelectedPath = hasRepoMismatch || startupOpenTargetPending || startupOpenTargetBlocksSavedSelection ? '' : selectedPath
   const visibleSelectedPathType: ViewerPathType = hasRepoMismatch || startupOpenTargetPending || startupOpenTargetBlocksSavedSelection ? 'none' : selectedPathType
   const visibleSelectedPathLocalOnly = hasRepoMismatch || startupOpenTargetPending || startupOpenTargetBlocksSavedSelection ? false : selectedPathLocalOnly
+
+  // The selection as a path in the sidebar tree, which may be rooted above or below the open folder.
+  const sidebarTreeSelection: { path: string; type: ViewerPathType } = (() => {
+    if (sidebarRootPrefix) {
+      return { path: [sidebarRootPrefix, visibleSelectedPath].filter(Boolean).join('/'), type: visibleSelectedPath ? visibleSelectedPathType : 'dir' }
+    }
+    if (sidebarSubRoot) {
+      const inside = pathInside(sidebarSubRoot, visibleSelectedPath)
+      return inside ? { path: inside, type: visibleSelectedPathType } : { path: '', type: 'none' }
+    }
+    return { path: visibleSelectedPath, type: visibleSelectedPathType }
+  })()
+
+  // ".." at the top of the sidebar opens the folder above the sidebar's top folder.
+  function handleSidebarParent(): void {
+    if (sidebarRoot === openRoot) {
+      void handleBrowseParentFolder()
+      return
+    }
+    handleOpenLocation(parentFolder(sidebarRoot))
+  }
+
+  function handleFocusSidebar(folderPath: string): void {
+    if (!openRoot) return
+    setSidebarRoot(joinAbsolute(openRoot, folderPath))
+    if (folderPath !== visibleSelectedPath || visibleSelectedPathType !== 'dir') handleSelectFolder(folderPath)
+  }
   const visibleShowRaw = hasRepoMismatch ? false : showRaw
   const isWorkingTreeBranchSelected = !info?.currentBranch || currentBranch === info.currentBranch
 
@@ -1627,15 +1666,17 @@ export default function App() {
                   key={sidebarRoot}
                   branch={currentBranch}
                   refreshToken={treeRefreshToken}
-                  selectedPath={sidebarRootPrefix ? [sidebarRootPrefix, visibleSelectedPath].filter(Boolean).join('/') : visibleSelectedPath}
-                  selectedPathType={sidebarRootPrefix && !visibleSelectedPath ? 'dir' : visibleSelectedPathType}
+                  selectedPath={sidebarTreeSelection.path}
+                  selectedPathType={sidebarTreeSelection.type}
                   isGitRepo={info?.isGitRepo}
                   generatedLocalVisibility={generatedLocalVisibility}
                   hideDotfiles={hideDotfiles}
                   sidebarRoot={sidebarRoot}
                   rootPrefix={sidebarRootPrefix}
+                  subRoot={sidebarSubRoot}
+                  onOpenParent={sidebarRoot && parentFolder(sidebarRoot) ? handleSidebarParent : undefined}
                   onSelect={(treePath, type, localOnly) => {
-                    const path = sidebarRootPrefix ? pathInside(sidebarRootPrefix, treePath) : treePath
+                    const path = sidebarRootPrefix ? pathInside(sidebarRootPrefix, treePath) : sidebarSubRoot ? `${sidebarSubRoot}/${treePath}` : treePath
                     if (path === null) {
                       // Outside the open folder: open it the way the path bar does.
                       if (confirmDiscardChanges()) void openAbsoluteLocation(joinAbsolute(sidebarRoot, treePath))
@@ -1765,6 +1806,7 @@ export default function App() {
                     onSelectTab={handleSelectFileTab}
                     onCloseTab={handleCloseTab}
                     onCloseAll={handleCloseAllTabs}
+                    toolbarRef={setTabToolbar}
                   />
                 ) : null}
               <div className="min-h-0 flex-1 overflow-hidden">
@@ -1777,6 +1819,7 @@ export default function App() {
                   </div>
                 ) : (
                   <ContentPanel
+                    toolbarSlot={tabToolbar}
                     canMutateFiles={canMutateFiles}
                     refreshToken={treeRefreshToken}
                     selectedPath={visibleSelectedPath}
@@ -1800,6 +1843,7 @@ export default function App() {
                     onDirtyChange={setHasUnsavedChanges}
                     onMutationComplete={(event) => { void handleMutationComplete(event) }}
                     onCreateFolderComplete={(event) => { void handleMutationComplete(event) }}
+                    onFocusSidebar={openRoot && currentFolder !== sidebarRoot ? handleFocusSidebar : undefined}
                     onDeleteFolder={(path) => {
                       if (confirmDiscardChanges()) void folderDelete.open(path)
                     }}

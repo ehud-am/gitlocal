@@ -586,6 +586,28 @@ describe('App', () => {
     await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp/other'))
   })
 
+  it('focuses the sidebar on a subfolder, and walks back out with the ".." row', async () => {
+    window.history.replaceState(null, '', '/?branch=main&path=docs&pathType=dir')
+    vi.mocked(api.showParentFolder).mockResolvedValue({ ok: true, error: '', rootPath: '/tmp', selectedPath: '', selectedPathType: 'none' } as Awaited<ReturnType<typeof api.showParentFolder>>)
+    const user = userEvent.setup()
+
+    renderWithClient()
+
+    await user.click(await screen.findByRole('button', { name: /folder actions for/i }))
+    vi.mocked(api.getTree).mockClear()
+    await user.click(await screen.findByRole('menuitem', { name: 'Focus sidebar on this folder' }))
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('sidebarRoot')).toBe('/tmp/repo/docs'))
+    expect(api.getTree).toHaveBeenCalledWith('docs', 'main')
+
+    const sidebarParent = () => screen.getByRole('button', { name: 'Enclosing folder' })
+    fireEvent.click(sidebarParent())
+    // Back at the open root, which the URL leaves out.
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('sidebarRoot')).toBeNull())
+
+    fireEvent.click(sidebarParent())
+    await waitFor(() => expect(api.showParentFolder).toHaveBeenCalled())
+  })
+
   it('names the open file or folder in the window title', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file')
     renderWithClient()

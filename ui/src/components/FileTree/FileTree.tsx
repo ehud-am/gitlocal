@@ -22,6 +22,10 @@ interface Props {
    */
   sidebarRoot?: string
   rootPrefix?: string
+  /** The sidebar is focused on this folder inside the open folder; node paths are relative to it. */
+  subRoot?: string
+  /** Shows a ".." row that opens the folder above the sidebar's top folder. */
+  onOpenParent?: () => void
   onSelect: (path: string, type: 'file' | 'dir', localOnly: boolean) => void
 }
 
@@ -68,6 +72,8 @@ export default function FileTree({
   hideDotfiles = false,
   sidebarRoot = '',
   rootPrefix = '',
+  subRoot = '',
+  onOpenParent,
   onSelect,
 }: Props) {
   const [nodeStates, setNodeStates] = useState<Map<string, NodeState>>(new Map())
@@ -86,6 +92,10 @@ export default function FileTree({
   }, [nodeStates])
 
   const loadChildren = useCallback(async (path: string): Promise<TreeNode[]> => {
+    if (subRoot) {
+      const nodes = await api.getTree(path ? `${subRoot}/${path}` : subRoot, branch)
+      return nodes.map((node) => ({ ...node, path: node.path.slice(subRoot.length + 1) }))
+    }
     if (!rootPrefix) return api.getTree(path, branch)
     if (path === rootPrefix || path.startsWith(`${rootPrefix}/`)) {
       const nodes = await api.getTree(path.slice(rootPrefix.length + 1), branch)
@@ -93,10 +103,10 @@ export default function FileTree({
     }
     const nodes = await api.listFolder(joinAbsolute(sidebarRoot, path))
     return nodes.map((node) => ({ ...node, path: path ? `${path}/${node.name}` : node.name }))
-  }, [branch, rootPrefix, sidebarRoot])
+  }, [branch, rootPrefix, sidebarRoot, subRoot])
 
   const { data: roots, isLoading, isError } = useQuery({
-    queryKey: ['tree', '', branch, refreshToken, sidebarRoot, rootPrefix],
+    queryKey: ['tree', '', branch, refreshToken, sidebarRoot, rootPrefix, subRoot],
     queryFn: () => loadChildren(''),
   })
 
@@ -402,6 +412,12 @@ export default function FileTree({
 
   return (
     <div className="file-tree-shell">
+      {onOpenParent ? (
+        <button type="button" className="file-tree-parent" onClick={onOpenParent} title="Enclosing folder">
+          <span aria-hidden="true">..</span>
+          <span className="sr-only">Enclosing folder</span>
+        </button>
+      ) : null}
       <div className="file-tree" role="tree" aria-label="Repository files">
         {roots && renderNodes(roots, 0)}
       </div>

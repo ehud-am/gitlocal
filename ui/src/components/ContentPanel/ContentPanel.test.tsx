@@ -954,7 +954,7 @@ describe('ContentPanel', () => {
     )
 
     expect(await screen.findByText(/^local$/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'root/.env' })).toBeInTheDocument()
+    expect(document.querySelector('.content-file-toolbar')).toHaveTextContent(/local/i)
   })
 
   it('cancels create mode from the draft form', async () => {
@@ -1375,7 +1375,7 @@ describe('ContentPanel', () => {
     expect(onRawChange).toHaveBeenCalledWith(true)
   })
 
-  it('offers an explicit find-in-file panel for searchable files', async () => {
+  it('offers a one-line find bar that searches the shown content', async () => {
     vi.mocked(api.getFile).mockResolvedValue(
       makeTextFile({ path: 'notes.txt', language: 'text', content: 'Alpha beta\nalpha Beta\nbeta alpha' }),
     )
@@ -1395,44 +1395,67 @@ describe('ContentPanel', () => {
     await screen.findByTestId('code-viewer')
     fireEvent.click(screen.getByRole('button', { name: /find in file/i }))
 
-    expect(screen.getByRole('searchbox', { name: /find in file query/i })).toBeInTheDocument()
-    expect(screen.getByText(/enter text to search within this file/i)).toBeInTheDocument()
+    const input = screen.getByRole('searchbox', { name: /find in file/i })
+    expect(input).toHaveFocus()
+    expect(screen.getByRole('button', { name: /next match/i })).toBeDisabled()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: /find in file query/i }), {
-      target: { value: 'alpha' },
-    })
+    fireEvent.change(input, { target: { value: 'alpha' } })
+    expect(await screen.findByText('1 of 3')).toBeInTheDocument()
+    expect(document.getSelection()?.toString().toLowerCase()).toBe('alpha')
 
-    expect(screen.getByText(/3 matches in this file/i)).toBeInTheDocument()
-    expect(screen.getByText(/match 1 of 3: line 1, column 1/i)).toBeInTheDocument()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /previous match/i }))
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /next match/i }))
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
 
-    fireEvent.keyDown(screen.getByRole('searchbox', { name: /find in file query/i }), { key: 'Enter' })
-    expect(screen.getByText(/match 2 of 3: line 2, column 1/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /match case/i }))
+    expect(screen.getByRole('button', { name: /match case/i })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /previous/i }))
-    expect(screen.getByText(/match 1 of 3: line 1, column 1/i)).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'missing' } })
+    expect(await screen.findByText('No matches')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /next/i }))
-    expect(screen.getByText(/match 2 of 3: line 2, column 1/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /close find/i }))
+    expect(screen.queryByRole('searchbox', { name: /find in file/i })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText(/case sensitive/i))
-    expect(screen.getByText(/2 matches in this file/i)).toBeInTheDocument()
-    expect(screen.getByText(/match 1 of 2: line 2, column 1/i)).toBeInTheDocument()
-
-    const matches = within(screen.getByRole('list', { name: /find in file matches/i })).getAllByRole('button')
-    expect(matches).toHaveLength(2)
-    fireEvent.click(matches[1])
-    expect(screen.getByText(/match 2 of 2: line 3, column 6/i)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /close find in file/i }))
-    expect(screen.queryByRole('searchbox', { name: /find in file query/i })).not.toBeInTheDocument()
-
+    // The query is kept when the bar opens again; Esc closes it.
     fireEvent.click(screen.getByRole('button', { name: /find in file/i }))
-    fireEvent.change(screen.getByRole('searchbox', { name: /find in file query/i }), {
-      target: { value: 'alpha' },
-    })
+    const reopened = screen.getByRole('searchbox', { name: /find in file/i })
+    expect(reopened).toHaveValue('missing')
+    fireEvent.keyDown(reopened, { key: 'Escape' })
+    expect(screen.queryByRole('searchbox', { name: /find in file/i })).not.toBeInTheDocument()
+  })
 
-    fireEvent.keyDown(screen.getByRole('searchbox', { name: /find in file query/i }), { key: 'Escape' })
-    expect(screen.queryByRole('searchbox', { name: /find in file query/i })).not.toBeInTheDocument()
+  it('opens find with Ctrl+F or Cmd+F, but not from a text field', async () => {
+    vi.mocked(api.getFile).mockResolvedValue(
+      makeTextFile({ path: 'notes.txt', language: 'text', content: 'shortcut text' }),
+    )
+
+    renderWithClient(
+      <>
+        <textarea aria-label="other field" />
+        <ContentPanel
+          canMutateFiles={false}
+          refreshToken={0}
+          selectedPath="notes.txt"
+          selectedPathType="file"
+          branch="main"
+          onNavigate={vi.fn()}
+          onOpenPath={vi.fn()}
+        />
+      </>,
+    )
+
+    await screen.findByTestId('code-viewer')
+    fireEvent.keyDown(screen.getByLabelText('other field'), { key: 'f', ctrlKey: true })
+    expect(screen.queryByRole('searchbox', { name: /find in file/i })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'f', metaKey: true })
+    expect(await screen.findByRole('searchbox', { name: /find in file/i })).toHaveFocus()
   })
 
   it('opens preview-scoped find from a native Find command token', async () => {
@@ -1456,7 +1479,7 @@ describe('ContentPanel', () => {
     )
 
     await screen.findByTestId('code-viewer')
-    expect(screen.queryByRole('searchbox', { name: /find in file query/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: /find in file/i })).not.toBeInTheDocument()
 
     rerender(
       <QueryClientProvider client={client}>
@@ -1473,13 +1496,14 @@ describe('ContentPanel', () => {
       </QueryClientProvider>,
     )
 
-    const input = await screen.findByRole('searchbox', { name: /find in file query/i })
+    const input = await screen.findByRole('searchbox', { name: /find in file/i })
     expect(input).toHaveFocus()
     fireEvent.change(input, { target: { value: 'native-command-preview-only' } })
-    expect(screen.getByText(/1 match in this file/i)).toBeInTheDocument()
+    expect(await screen.findByText('1 of 1')).toBeInTheDocument()
 
-    fireEvent.change(input, { target: { value: 'toolbar-only-text' } })
-    expect(screen.getByText(/no matches for "toolbar-only-text" in this file/i)).toBeInTheDocument()
+    // The find bar itself is not searched.
+    fireEvent.change(input, { target: { value: 'Match case' } })
+    expect(await screen.findByText('No matches')).toBeInTheDocument()
   })
 
   it('selects only current content panel text with platform select-all', async () => {
@@ -1535,7 +1559,7 @@ describe('ContentPanel', () => {
 
     expect(await screen.findByText('panel-only-content')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /find in file/i }))
-    const input = await screen.findByRole('searchbox', { name: /find in file query/i })
+    const input = await screen.findByRole('searchbox', { name: /find in file/i })
     fireEvent.change(input, { target: { value: 'panel' } })
 
     fireEvent.keyDown(input, { key: 'a', metaKey: true })
@@ -2503,7 +2527,7 @@ describe('ContentPanel', () => {
       />,
     )
 
-    expect(await screen.findByRole('heading', { name: 'docs/notes.md' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /find in file/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /back to folder/i })).not.toBeInTheDocument()
   })
 })

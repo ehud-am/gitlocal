@@ -7,15 +7,13 @@ import 'highlight.js/styles/github.css'
 import CopyButton from './CopyButton'
 import CodeViewer from './CodeViewer'
 import { createUniqueHeadingId, resolveMarkdownLink, stripHiddenMarkdownComments } from './markdown-navigation'
-import { flattenRenderableText, hasMarkdownFindQuery, splitMarkdownFindSegments } from './markdown-find'
+import { flattenRenderableText } from './markdown-text'
 import { parseMarkdownFrontMatter, type MetadataEntry } from './markdown-frontmatter'
 
 interface Props {
   content: string
   currentPath?: string
   branch?: string
-  findQuery?: string
-  findCaseSensitive?: boolean
   onNavigate: (path: string) => void
 }
 
@@ -147,41 +145,15 @@ function MetadataEntryView({ entry }: { entry: MetadataEntry }) {
 interface RenderState {
   currentPath: string
   branch?: string
-  findQuery: string
-  findCaseSensitive: boolean
   onNavigate: (path: string) => void
   headingIds: Map<string, number>
-}
-
-function renderHighlightedText(state: RenderState, text: string): ReactNode {
-  if (!hasMarkdownFindQuery(state.findQuery)) return text
-  return splitMarkdownFindSegments(text, state.findQuery, state.findCaseSensitive).map((segment, index) =>
-    segment.match ? (
-      <mark key={`${segment.text}:${index}`} className="markdown-find-highlight">
-        {segment.text}
-      </mark>
-    ) : (
-      segment.text
-    ),
-  )
-}
-
-function renderHighlightedChildren(state: RenderState, children: ReactNode): ReactNode {
-  if (!hasMarkdownFindQuery(state.findQuery)) return children
-  if (typeof children === 'string' || typeof children === 'number') return renderHighlightedText(state, String(children))
-  if (Array.isArray(children)) {
-    return children.map((child, index) => (
-      <span key={index}>{renderHighlightedChildren(state, child)}</span>
-    ))
-  }
-  return children
 }
 
 function renderHeading(state: RenderState, level: 1 | 2 | 3 | 4 | 5 | 6, children: ReactNode): ReactNode {
   const HeadingTag = `h${level}` as const
   const text = flattenRenderableText(children)
   const id = createUniqueHeadingId(text, state.headingIds)
-  return <HeadingTag id={id}>{renderHighlightedChildren(state, children)}</HeadingTag>
+  return <HeadingTag id={id}>{children}</HeadingTag>
 }
 
 // The element renderers are created once and read the current props from a ref. New renderer
@@ -207,8 +179,6 @@ function createComponents(stateRef: { current: RenderState }): Components {
       }
       return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>
     },
-    p: ({ children }) => <p>{renderHighlightedChildren(stateRef.current, children)}</p>,
-    li: ({ children }) => <li>{renderHighlightedChildren(stateRef.current, children)}</li>,
     img: ({ src = '', alt = '', title, ...props }) => (
       <MarkdownImage
         {...props}
@@ -255,15 +225,13 @@ export default function MarkdownRenderer({
   content,
   currentPath = '',
   branch,
-  findQuery = '',
-  findCaseSensitive = false,
   onNavigate,
 }: Props) {
   const parsedContent = parseMarkdownFrontMatter(content)
   const renderContent = normalizeHtmlImages(stripHiddenMarkdownComments(parsedContent.bodyContent))
-  const stateRef = useRef<RenderState>({ currentPath, branch, findQuery, findCaseSensitive, onNavigate, headingIds: new Map() })
+  const stateRef = useRef<RenderState>({ currentPath, branch, onNavigate, headingIds: new Map() })
   // Heading ids restart on every render so the same heading keeps the same id.
-  stateRef.current = { currentPath, branch, findQuery, findCaseSensitive, onNavigate, headingIds: new Map() }
+  stateRef.current = { currentPath, branch, onNavigate, headingIds: new Map() }
   const components = useMemo(() => createComponents(stateRef), [])
 
   return (

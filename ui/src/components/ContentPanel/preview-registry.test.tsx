@@ -39,8 +39,6 @@ function baseProps(data: FileContent, overrides: Partial<PreviewComponentProps> 
     showRaw: false,
     jsonRoot: null,
     jsonError: null,
-    findQuery: '',
-    findCaseSensitive: false,
     onNavigate: vi.fn(),
     setSelectionRoot: vi.fn(),
     ...overrides,

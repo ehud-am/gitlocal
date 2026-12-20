@@ -200,7 +200,7 @@ export default function MarkdownShareActions({
         </Button>
       ) : null}
       {enabledActions.includes('copy-rendered') ? (
-        <CopyButton getText={() => details.plainText} className="copy-button copy-button-labeled" label="Copy" visibleLabel />
+        <CopyButton getText={() => details.plainText} className="tab-strip-tool" label="Copy" />
       ) : null}
     </>
   )

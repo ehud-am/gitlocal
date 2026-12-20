@@ -14,6 +14,8 @@ interface ContentTabStripProps {
   onSelectTab: (path: string) => void
   onCloseTab: (path: string) => void
   onCloseAll: () => void
+  /** Receives the element where the shown file's actions are placed. */
+  toolbarRef?: (element: HTMLDivElement | null) => void
 }
 
 const FOLDER_TAB_ID = 'content-tab-folder'
@@ -35,6 +37,7 @@ export function ContentTabStrip({
   onSelectTab,
   onCloseTab,
   onCloseAll,
+  toolbarRef,
 }: ContentTabStripProps) {
   const stripRef = useRef<HTMLDivElement>(null)
   const described = describeTabs(tabs)
@@ -168,7 +171,8 @@ export function ContentTabStrip({
           )
         })}
       </div>
-      <div className="flex shrink-0 items-center px-1">
+      <div className="flex shrink-0 items-center gap-1 px-1">
+        <div ref={toolbarRef} className="contents" />
         <button
           type="button"
           onClick={onCloseAll}

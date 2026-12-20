@@ -33,6 +33,12 @@ export function frameLeftPreview(frame: HTMLIFrameElement): boolean {
   return !doc || /^https?:/i.test(doc.URL)
 }
 
+function forwardFindShortcut(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'f' || !(event.metaKey || event.ctrlKey)) return
+  event.preventDefault()
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey }))
+}
+
 export default function HtmlViewer({ content }: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -56,6 +62,8 @@ export default function HtmlViewer({ content }: Props) {
       return
     }
     fitToContent()
+    // Keys typed in the frame do not reach the app; pass on Ctrl/Cmd+F so GitLocal's find opens.
+    frameRef.current?.contentDocument?.addEventListener('keydown', forwardFindShortcut)
     const root = frameRef.current?.contentDocument?.documentElement
     if (root && typeof ResizeObserver !== 'undefined') {
       observerRef.current = new ResizeObserver(fitToContent)
