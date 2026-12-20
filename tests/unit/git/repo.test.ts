@@ -64,7 +64,6 @@ import {
   listWorkingTreeDirectoryEntries,
   getRepoSshKeyPath,
   classifyGeneratedLocalState,
-  findKeyDocuments,
   buildChangedFileItems,
   summarizeChangedFiles,
   buildRepositoryStatusSummary,
@@ -238,22 +237,6 @@ describe('viewer usability repo helpers', () => {
       expect(classifyGeneratedLocalState(dir, 'node_modules/bundle.js')).toBe('generated')
       expect(classifyGeneratedLocalState(dir, 'missing.txt')).toBe('unknown')
       expect(classifyGeneratedLocalState('', 'README.md')).toBe('unknown')
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('discovers available key repository documents', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'AGENTS.md'), 'instructions')
-      mkdirSync(join(dir, 'specs'))
-
-      const docs = findKeyDocuments(dir)
-
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'README.md', category: 'README' }))
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'AGENTS.md', category: 'agent-instructions' }))
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'specs', category: 'specs' }))
     } finally {
       cleanup()
     }

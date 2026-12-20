@@ -2,18 +2,15 @@ import type {
   DefaultReaderPreference,
   DefaultReaderPreferenceStatus,
   GeneratedLocalVisibility,
-  RecentItem,
   SearchContentKind,
   SearchMode,
   SearchPresentation,
   SearchTrackedMode,
   ViewerState,
 } from '../types'
-import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from './safeLocalStorage'
+import { safeLocalStorageGet, safeLocalStorageSet } from './safeLocalStorage'
 
-const RECENT_ITEMS_KEY = 'gitlocal:recent-items'
 const DEFAULT_READER_PROMPT_KEY = 'gitlocal:default-markdown-reader-prompt'
-const MAX_RECENT_ITEMS = 40
 
 const DEFAULT_READER_PROMPT: DefaultReaderPreference = {
   status: 'not-asked',
@@ -53,7 +50,7 @@ function readViewSettings(): ViewSettings {
     generatedLocalVisibility: DEFAULTS.generatedLocalVisibility,
   }
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(VIEW_SETTINGS_KEY) ?? '{}') as Partial<ViewSettings>
+    const parsed = JSON.parse(safeLocalStorageGet(VIEW_SETTINGS_KEY) ?? '{}') as Partial<ViewSettings>
     return {
       sidebarCollapsed: parsed.sidebarCollapsed === true,
       hideDotfiles: parsed.hideDotfiles === true,
@@ -66,7 +63,7 @@ function readViewSettings(): ViewSettings {
 
 function writeViewSettings(state: ViewerState): void {
   try {
-    window.localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify({
+    safeLocalStorageSet(VIEW_SETTINGS_KEY, JSON.stringify({
       sidebarCollapsed: state.sidebarCollapsed,
       hideDotfiles: state.hideDotfiles,
       generatedLocalVisibility: state.generatedLocalVisibility,
@@ -246,61 +243,4 @@ export function writeDefaultReaderPromptPreference(
 
   safeLocalStorageSet(DEFAULT_READER_PROMPT_KEY, JSON.stringify(preference))
   return preference
-}
-
-function readRecentItemsFromStorage(): RecentItem[] {
-  try {
-    const raw = safeLocalStorageGet(RECENT_ITEMS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as RecentItem[]
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item) => item && typeof item.path === 'string' && (item.type === 'file' || item.type === 'folder'))
-  } catch {
-    return []
-  }
-}
-
-export function readRecentItems(): RecentItem[] {
-  return readRecentItemsFromStorage()
-}
-
-function isSameRecentItem(a: RecentItem, b: RecentItem): boolean {
-  return a.path === b.path && (a.root ?? '') === (b.root ?? '')
-}
-
-function normalizeRecentItem(item: RecentItem, timestampField: 'lastViewedAt' | 'lastChangedAt'): RecentItem | null {
-  const normalizedPath = item.path.trim()
-  if (!normalizedPath) return null
-  return {
-    ...item,
-    path: normalizedPath,
-    label: item.label || normalizedPath.split('/').pop() || normalizedPath,
-    [timestampField]: item[timestampField] ?? new Date().toISOString(),
-  }
-}
-
-export function rememberRecentItem(item: RecentItem): RecentItem[] {
-  const nextItem = normalizeRecentItem(item, 'lastViewedAt')
-  if (!nextItem) return readRecentItemsFromStorage()
-
-  const withoutDuplicate = readRecentItemsFromStorage().filter((existing) => !isSameRecentItem(existing, nextItem))
-  const next = [nextItem, ...withoutDuplicate].slice(0, MAX_RECENT_ITEMS)
-  safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(next))
-  return next
-}
-
-export function rememberRecentChangedItems(items: RecentItem[]): RecentItem[] {
-  let current = readRecentItemsFromStorage()
-  for (const item of items) {
-    const nextItem = normalizeRecentItem(item, 'lastChangedAt')
-    if (!nextItem) continue
-    current = [nextItem, ...current.filter((existing) => !isSameRecentItem(existing, nextItem))].slice(0, MAX_RECENT_ITEMS)
-  }
-
-  safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(current))
-  return current
-}
-
-export function clearRecentItems(): void {
-  safeLocalStorageRemove(RECENT_ITEMS_KEY)
 }

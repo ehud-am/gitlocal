@@ -16,7 +16,6 @@ import {
   getGitContext,
   getInfo,
   findReadme,
-  findKeyDocuments,
   resolveDirectOpenTarget,
   resolveDirectoryOpenTarget,
   resolveRepoPath,
@@ -41,7 +40,6 @@ import type {
   DefaultReaderPreferenceUpdateRequest,
   GitIdentityUpdateRequest,
   LocalActionResponse,
-  NavigationHintsResponse,
   RepoLocationResponse,
   RepoSummaryResponse,
   RepositoryOpenRequest,
@@ -432,12 +430,6 @@ export async function repositorySummaryHandler(c: Context<{ Variables: Variables
       localChangeCount: summary.localChangeCount,
       untrackedChangeCount: summary.untrackedChangeCount,
     },
-    keyDocuments: findKeyDocuments(repoPath),
-    recentItems: [],
-    visibility: {
-      generatedLocalMode: 'hide',
-      hiddenCount: 0,
-    },
   }
   return c.json(response)
 }
@@ -456,21 +448,6 @@ export async function repositoryChangesHandler(c: Context<{ Variables: Variables
     checkedAt: new Date().toISOString(),
     summary: summarizeChangedFiles(items),
     items,
-  }
-  return c.json(response)
-}
-
-export async function repositoryNavigationHintsHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const repoPath = c.get('repoPath')
-  if (!repoPath || !validateRepo(repoPath)) {
-    return c.json({ error: 'No repository loaded' }, 400)
-  }
-
-  const includeGeneratedLocal = c.req.query('includeGeneratedLocal') === 'true'
-  const response: NavigationHintsResponse = {
-    keyDocuments: findKeyDocuments(repoPath),
-    recentItems: [],
-    changedItems: buildChangedFileItems(repoPath, includeGeneratedLocal).slice(0, 10),
   }
   return c.json(response)
 }

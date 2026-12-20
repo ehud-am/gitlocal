@@ -15,7 +15,6 @@ import type {
   ChangedFilesResponse,
   ManualFileMutationRequest,
   ManualFileOperationResult,
-  NavigationHintsResponse,
   FolderCloneRepositoryRequest,
   FolderCreateChildRequest,
   FolderBrowseResponse,
@@ -128,18 +127,6 @@ export const api = {
     if (branch) params.set('branch', branch)
     if (includeGeneratedLocal) params.set('includeGeneratedLocal', 'true')
     return request(`/api/repo/changes${buildQuery(params)}`)
-  },
-
-  getNavigationHints: (
-    branch?: string,
-    includeRecent = true,
-    includeGeneratedLocal = false,
-  ): Promise<NavigationHintsResponse> => {
-    const params = new URLSearchParams()
-    if (branch) params.set('branch', branch)
-    if (!includeRecent) params.set('includeRecent', 'false')
-    if (includeGeneratedLocal) params.set('includeGeneratedLocal', 'true')
-    return request(`/api/repo/navigation-hints${buildQuery(params)}`)
   },
 
   getBranches: (): Promise<Branch[]> => request('/api/branches'),

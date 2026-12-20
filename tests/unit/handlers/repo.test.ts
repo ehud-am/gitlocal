@@ -394,7 +394,7 @@ describe('repository viewer usability handlers', () => {
     }
   })
 
-  it('returns repository summary with plain-language status and key docs', async () => {
+  it('returns repository summary with plain-language status', async () => {
     const { dir, cleanup } = makeGitRepo()
     try {
       const app = createApp(dir)
@@ -404,14 +404,12 @@ describe('repository viewer usability handlers', () => {
         repoName: string
         branch: string
         statusSummary: { text: string; syncState: string; localChangeCount: number }
-        keyDocuments: Array<{ path: string }>
       }
 
       expect(body.repoName).toBeTruthy()
       expect(body.branch).toBe('main')
       expect(body.statusSummary.text).toContain('no upstream remote configured')
       expect(body.statusSummary.syncState).toBe('local-only')
-      expect(body.keyDocuments).toContainEqual(expect.objectContaining({ path: 'README.md' }))
     } finally {
       cleanup()
     }
@@ -438,27 +436,6 @@ describe('repository viewer usability handlers', () => {
     }
   })
 
-  it('returns navigation hints with key documents and changed items', async () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'README.md'), '# changed')
-      const app = createApp(dir)
-      const res = await app.fetch(new Request('http://localhost/api/repo/navigation-hints'))
-      expect(res.status).toBe(200)
-      const body = await res.json() as {
-        keyDocuments: Array<{ path: string }>
-        recentItems: unknown[]
-        changedItems: Array<{ path: string }>
-      }
-
-      expect(body.keyDocuments).toContainEqual(expect.objectContaining({ path: 'README.md' }))
-      expect(body.recentItems).toEqual([])
-      expect(body.changedItems).toContainEqual(expect.objectContaining({ path: 'README.md' }))
-    } finally {
-      cleanup()
-    }
-  })
-
   it('returns 400 for repo summary when no repository is loaded', async () => {
     const app = createApp('')
     const res = await app.fetch(new Request('http://localhost/api/repo/summary'))
@@ -466,15 +443,12 @@ describe('repository viewer usability handlers', () => {
     expect(await res.json()).toMatchObject({ error: 'No repository loaded' })
   })
 
-  it('returns 400 for changed files and navigation hints when no repository is loaded', async () => {
+  it('returns 400 for changed files when no repository is loaded', async () => {
     const app = createApp('')
     const changesRes = await app.fetch(new Request('http://localhost/api/repo/changes'))
-    const hintsRes = await app.fetch(new Request('http://localhost/api/repo/navigation-hints'))
 
     expect(changesRes.status).toBe(400)
-    expect(hintsRes.status).toBe(400)
     expect(await changesRes.json()).toMatchObject({ error: 'No repository loaded' })
-    expect(await hintsRes.json()).toMatchObject({ error: 'No repository loaded' })
   })
 })
 

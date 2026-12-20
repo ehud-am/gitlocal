@@ -15,7 +15,6 @@ import {
   repositoryParentFolderHandler,
   repositoryChangesHandler,
   repositoryLocationHandler,
-  repositoryNavigationHintsHandler,
   repositorySummaryHandler,
   defaultReaderPreferenceHandler,
   defaultReaderPreferenceUpdateHandler,
@@ -348,7 +347,6 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.get('/api/repo/summary', repositorySummaryHandler)
   app.get('/api/repo/changes', repositoryChangesHandler)
   app.get('/api/repo/location', repositoryLocationHandler)
-  app.get('/api/repo/navigation-hints', repositoryNavigationHintsHandler)
   app.get('/api/path/complete', pathCompleteHandler)
   app.get('/api/search', searchHandler)
   app.get('/api/sync', syncHandler)

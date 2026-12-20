@@ -39,7 +39,6 @@ vi.mock('./services/api', () => ({
     getSearchResults: vi.fn(),
     getChangedFiles: vi.fn(),
     getRepoSummary: vi.fn(),
-    getNavigationHints: vi.fn(),
     getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
@@ -285,14 +284,6 @@ describe('App', () => {
         localChangeCount: 0,
         untrackedChangeCount: 0,
       },
-      keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-      recentItems: [],
-      visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-    })
-    vi.mocked(api.getNavigationHints).mockResolvedValue({
-      keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-      recentItems: [],
-      changedItems: [],
     })
     vi.mocked(api.createFolder).mockResolvedValue({
       ok: true,
@@ -926,7 +917,7 @@ describe('App', () => {
     expect(api.getFile).toHaveBeenCalledWith('docs/guide.md', 'main', false)
   })
 
-  it('refreshes repository summary and navigation hints after an external file change', async () => {
+  it('refreshes repository summary after an external file change', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=README.md&pathType=file')
     vi.mocked(api.getRepoSummary)
       .mockResolvedValueOnce({
@@ -940,9 +931,6 @@ describe('App', () => {
           localChangeCount: 0,
           untrackedChangeCount: 0,
         },
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
       })
       .mockResolvedValue({
         repoName: 'repo',
@@ -955,29 +943,6 @@ describe('App', () => {
           localChangeCount: 1,
           untrackedChangeCount: 0,
         },
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-      })
-    vi.mocked(api.getNavigationHints)
-      .mockResolvedValueOnce({
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        changedItems: [],
-      })
-      .mockResolvedValue({
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        changedItems: [{
-          path: 'README.md',
-          name: 'README.md',
-          type: 'file',
-          changeState: 'modified',
-          generatedLocalState: 'tracked',
-          sourcePath: '',
-          canOpen: true,
-          reviewHint: 'Modified locally',
-        }],
       })
     vi.mocked(api.getSyncStatus)
       .mockResolvedValueOnce(buildSyncStatus({
@@ -1017,8 +982,6 @@ describe('App', () => {
     await waitFor(() => {
       expect(api.getRepoSummary).toHaveBeenCalledWith('main')
       expect(vi.mocked(api.getRepoSummary).mock.calls.length).toBeGreaterThanOrEqual(2)
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, false)
-      expect(vi.mocked(api.getNavigationHints).mock.calls.length).toBeGreaterThanOrEqual(2)
     })
   })
 
@@ -1515,25 +1478,7 @@ describe('App', () => {
     expect(await screen.findByRole('searchbox', { name: /search query/i })).toBeInTheDocument()
   })
 
-  it('shows root dashboard shortcuts and navigates from key documents', async () => {
-    window.history.replaceState(null, '', '/?branch=main')
-    vi.mocked(api.getReadme).mockResolvedValue({ path: '' })
-    vi.mocked(api.getTree).mockResolvedValue([
-      { name: 'docs', path: 'docs', type: 'dir', localOnly: false },
-    ])
-    renderWithClient()
-
-    expect(await screen.findByRole('region', { name: /repository dashboard/i })).toBeInTheDocument()
-    const keyDocuments = screen.getByRole('region', { name: /key documents/i })
-    expect(keyDocuments).toBeInTheDocument()
-    fireEvent.click(within(keyDocuments).getByRole('button', { name: /README.*Repository overview/i }))
-
-    await waitFor(() => {
-      expect(api.getFile).toHaveBeenCalledWith('README.md', 'main', false)
-    })
-  })
-
-  it('loads repository summary into the header and propagates generated/local visibility state', async () => {
+  it('loads repository summary into the header', async () => {
     vi.mocked(api.getRepoSummary).mockResolvedValue({
       repoName: 'repo',
       branch: 'main',
@@ -1545,20 +1490,12 @@ describe('App', () => {
         localChangeCount: 2,
         untrackedChangeCount: 1,
       },
-      keyDocuments: [],
-      recentItems: [],
-      visibility: { generatedLocalMode: 'hide', hiddenCount: 4 },
     })
 
     renderWithClient()
 
     expect(await screen.findByText(/2 local changes/i)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /repository status summary/i })).not.toBeInTheDocument()
-    await selectTrackedVisibility(/^all$/i)
-
-    await waitFor(() => {
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, true)
-    })
   })
 
   it('updates generated and local visibility in navigation and search state', async () => {
@@ -1577,9 +1514,6 @@ describe('App', () => {
       expect(within(tree).getByText('dist')).toBeInTheDocument()
     })
     expect(within(tree).queryByText('README.md')).not.toBeInTheDocument()
-    await waitFor(() => {
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, true)
-    })
   })
 
   it('falls back to the current repository branch when the saved branch is unavailable', async () => {

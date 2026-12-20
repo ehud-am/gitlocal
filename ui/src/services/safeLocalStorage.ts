@@ -13,9 +13,3 @@ export function safeLocalStorageSet(key: string, value: string): void {
   if (typeof window.localStorage?.setItem !== 'function') return
   window.localStorage.setItem(key, value)
 }
-
-export function safeLocalStorageRemove(key: string): void {
-  if (typeof window === 'undefined') return
-  if (typeof window.localStorage?.removeItem !== 'function') return
-  window.localStorage.removeItem(key)
-}

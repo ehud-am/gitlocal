@@ -366,7 +366,6 @@ export type GeneratedLocalState = 'tracked' | 'local-only' | 'generated' | 'igno
 export type SearchContentKind = 'all' | 'markdown'
 export type SearchTrackedMode = 'tracked-only' | 'include-generated-local' | 'generated-local-only'
 export type RepositoryStatusTone = 'neutral' | 'info' | 'warning' | 'danger'
-type KeyDocumentCategory = 'README' | 'agent-instructions' | 'specs' | 'docs' | 'recent' | 'changed' | 'folder'
 export type ChangedFileState =
   | 'modified'
   | 'added'
@@ -424,26 +423,6 @@ export interface ChangedFileItem {
   reviewHint: string
 }
 
-export interface KeyDocumentItem {
-  path: string
-  label: string
-  category: KeyDocumentCategory
-  reason: string
-  available: boolean
-}
-
-/** @public Used by the UI through ui/src/types/index.ts. */
-export interface RecentItem {
-  // Absolute path of the folder GitLocal had open; recent items are listed per open folder.
-  root?: string
-  path: string
-  type: 'file' | 'folder'
-  label: string
-  lastViewedAt?: string
-  lastChangedAt?: string
-  available: boolean
-}
-
 export interface BackgroundChangeNotice {
   path: string
   changeKind: BackgroundChangeKind
@@ -467,12 +446,6 @@ export interface RepoSummaryResponse {
   repoName: string
   branch: string
   statusSummary: RepositoryStatusSummaryPayload
-  keyDocuments: KeyDocumentItem[]
-  recentItems: RecentItem[]
-  visibility: {
-    generatedLocalMode: GeneratedLocalVisibility
-    hiddenCount: number
-  }
 }
 
 export interface ChangedFilesResponse {
@@ -480,12 +453,6 @@ export interface ChangedFilesResponse {
   checkedAt: string
   summary: ChangedFilesSummary
   items: ChangedFileItem[]
-}
-
-export interface NavigationHintsResponse {
-  keyDocuments: KeyDocumentItem[]
-  recentItems: RecentItem[]
-  changedItems: ChangedFileItem[]
 }
 
 export interface SearchResult {

@@ -14,7 +14,6 @@ import type {
   GitContext,
   GitIdentityUpdateResponse,
   GitUserIdentity,
-  KeyDocumentItem,
   LocalPathClassification,
   LocalGitState,
   RepoSyncState,
@@ -1332,22 +1331,6 @@ export function summarizeChangedFiles(items: ChangedFileItem[]): {
     remoteRelevant: items.filter((item) => item.changeState === 'local-committed' || item.changeState === 'remote-committed' || item.changeState === 'diverged').length,
     tracked: items.filter((item) => item.generatedLocalState === 'tracked').length,
   }
-}
-
-export function findKeyDocuments(repoPath: string): KeyDocumentItem[] {
-  const candidates: Array<Omit<KeyDocumentItem, 'available'>> = [
-    { path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview' },
-    { path: 'AGENTS.md', label: 'Agent instructions', category: 'agent-instructions', reason: 'Codex and agent guidance' },
-    { path: 'specs', label: 'Specs', category: 'specs', reason: 'Feature specifications' },
-    { path: 'docs', label: 'Docs', category: 'docs', reason: 'Project documentation' },
-  ]
-
-  return candidates
-    .map((candidate) => ({
-      ...candidate,
-      available: getPathType(repoPath, candidate.path) !== 'missing',
-    }))
-    .filter((candidate) => candidate.available)
 }
 
 function toneForRepoSync(repoSync: RepoSyncState, localChangeCount: number): RepositoryStatusTone {

@@ -44,10 +44,7 @@ import {
   currentHistoryIndex,
   pushViewerHistoryEntry,
   readDefaultReaderPromptPreference,
-  readRecentItems,
   readViewerState,
-  rememberRecentChangedItems,
-  rememberRecentItem,
   resetViewerState,
   writeDefaultReaderPromptPreference,
   writeViewerState,
@@ -63,7 +60,6 @@ import type {
   GeneratedLocalVisibility,
   GitUserIdentity,
   LocalActionResponse,
-  NavigationHintsResponse,
   NativeAppCommandEvent,
   NativeAppOutboundCommand,
   RepoInfo,
@@ -245,7 +241,6 @@ export default function App() {
   const [folderDeletePending, setFolderDeletePending] = useState(false)
   const [folderDeleteError, setFolderDeleteError] = useState('')
   const [changedFiles, setChangedFiles] = useState<ChangedFilesResponse | null>(null)
-  const [recentItems, setRecentItems] = useState(() => readRecentItems())
   const [treeRefreshToken, setTreeRefreshToken] = useState(0)
   const [nativeFindToken, setNativeFindToken] = useState(0)
   const [nativeSelectAllToken, setNativeSelectAllToken] = useState(0)
@@ -320,12 +315,6 @@ export default function App() {
   const { data: repoSummary } = useQuery<RepoSummaryResponse>({
     queryKey: ['repo-summary', currentBranch],
     queryFn: () => api.getRepoSummary(currentBranch),
-    enabled: !!info?.isGitRepo && !hasRepoMismatch,
-  })
-
-  const { data: navigationHints } = useQuery<NavigationHintsResponse>({
-    queryKey: ['navigation-hints', currentBranch, generatedLocalVisibility],
-    queryFn: () => api.getNavigationHints(currentBranch, true, generatedLocalVisibility !== 'hide'),
     enabled: !!info?.isGitRepo && !hasRepoMismatch,
   })
 
@@ -675,15 +664,6 @@ export default function App() {
     setStatusMessage(target.message)
     setTreeRefreshToken((value) => value + 1)
     lastRevisionRef.current = ''
-    if (target.selectedPath) {
-      setRecentItems(rememberRecentItem({
-        root: target.rootPath,
-        path: target.selectedPath,
-        type: target.selectedPathType === 'dir' ? 'folder' : 'file',
-        label: target.selectedPath.split('/').pop() || target.selectedPath,
-        available: true,
-      }))
-    }
   }, [])
 
   const applyOpenFailure = useCallback((message: string, clearSelection: boolean): void => {
@@ -960,15 +940,6 @@ export default function App() {
     setSelectedPathLocalOnly(path ? localOnly : false)
     setStatusMessage('')
     setShowRaw(false)
-    if (path) {
-      setRecentItems(rememberRecentItem({
-        root: viewerRepoPathRef.current,
-        path,
-        type: type === 'file' ? 'file' : 'folder',
-        label: path.split('/').pop() || path,
-        available: true,
-      }))
-    }
   }
 
   // Paths inside the open root are browsed in place; anything else goes through the same
@@ -1050,14 +1021,6 @@ export default function App() {
     try {
       const response = await api.getChangedFiles(currentBranch, true)
       setChangedFiles(response)
-      setRecentItems(rememberRecentChangedItems(response.items.slice(0, 8).map((item) => ({
-        root: viewerRepoPathRef.current,
-        path: item.path,
-        type: item.type === 'folder' ? 'folder' : 'file',
-        label: item.name,
-        available: item.canOpen,
-        lastChangedAt: response.checkedAt,
-      }))))
     } catch {
       setStatusMessage('GitLocal could not load changed files.')
     }
@@ -1901,9 +1864,6 @@ export default function App() {
                     nativeSelectAllToken={nativeSelectAllToken}
                     branch={currentBranch}
                     isGitRepo={info?.isGitRepo}
-                    repoSummary={repoSummary}
-                    navigationHints={navigationHints}
-                    recentItems={recentItems.filter((item) => item.root === viewerRepoPath)}
                     generatedLocalVisibility={generatedLocalVisibility}
                     hideDotfiles={hideDotfiles}
                     onNavigate={handleSelectFile}

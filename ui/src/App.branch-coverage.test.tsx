@@ -13,11 +13,8 @@ const getInitialTheme = vi.fn(() => 'light')
 vi.mock('./services/viewerState', () => ({
   readViewerState: () => readViewerState(),
   writeViewerState: (...args: unknown[]) => writeViewerState(...args),
-  readRecentItems: () => [],
   currentHistoryIndex: () => 0,
   pushViewerHistoryEntry: () => 1,
-  rememberRecentItem: vi.fn((item) => [item]),
-  rememberRecentChangedItems: vi.fn((items) => items),
   readDefaultReaderPromptPreference: () => ({ status: 'not-asked', askedAt: '' }),
   writeDefaultReaderPromptPreference: vi.fn((preference) => preference),
 }))
