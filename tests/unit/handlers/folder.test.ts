@@ -405,6 +405,26 @@ describe('folder and repository open handlers', () => {
     }
   })
 
+  it('lists any folder by absolute path for the sidebar, marking repositories', async () => {
+    const mixed = makeMixedPlainParent()
+    try {
+      const app = createApp(mixed.repoChild)
+      const res = await app.fetch(new Request(`http://localhost/api/folder/list?path=${encodeURIComponent(mixed.parentDir)}`))
+      expect(res.status).toBe(200)
+      const body = await res.json() as Array<{ name: string; path: string; type: string; gitRepository?: boolean; localOnly: boolean }>
+      expect(body).toContainEqual(expect.objectContaining({ name: 'app-repo', path: 'app-repo', type: 'dir', gitRepository: true, localOnly: false }))
+      expect(body).toContainEqual(expect.objectContaining({ name: 'notes', path: 'notes', type: 'dir' }))
+
+      const inside = await (await app.fetch(new Request(`http://localhost/api/folder/list?path=${encodeURIComponent(mixed.repoChild)}`))).json() as Array<{ name: string }>
+      expect(inside.map((node) => node.name)).toEqual(['README.md'])
+
+      const relative = await app.fetch(new Request('http://localhost/api/folder/list?path=notes'))
+      expect(relative.status).toBe(400)
+    } finally {
+      mixed.cleanup()
+    }
+  })
+
   it('returns invalid JSON errors for setup mutation routes', async () => {
     const app = createApp('')
     const initRes = await app.fetch(new Request('http://localhost/api/folder/init-repository', {

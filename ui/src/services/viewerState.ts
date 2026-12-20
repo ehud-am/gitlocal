@@ -173,6 +173,7 @@ export function readViewerState(): ViewerState {
     searchMode,
     searchCaseSensitive: parseBoolean(params.get('searchCaseSensitive'), DEFAULTS.searchCaseSensitive),
     tabs: parseTabs(params.getAll('tab')),
+    sidebarRoot: params.get('sidebarRoot') ?? '',
   }
 }
 
@@ -197,6 +198,7 @@ export function writeViewerState(partial: Partial<ViewerState>): ViewerState {
   if (next.searchMode !== DEFAULTS.searchMode) params.set('searchMode', next.searchMode)
   if (next.searchCaseSensitive) params.set('searchCaseSensitive', 'true')
   for (const tab of next.tabs ?? []) params.append('tab', tab)
+  if (next.sidebarRoot && next.sidebarRoot !== next.repoPath) params.set('sidebarRoot', next.sidebarRoot)
 
   writeParams(params)
   // Saved on every write, so a parameter left out of the URL reads back as this value.

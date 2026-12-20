@@ -9,6 +9,7 @@
   - Clicking a folder in the sidebar opens it and expands it; the arrow only expands or collapses.
   - Git repositories inside a folder are marked; `.git` is hidden everywhere.
   - Going up from a repository root opens the parent folder without a dialog.
+  - The sidebar keeps the folder you started from when you open a repository inside it. Git state (branch, changes, badges) follows the open repository; folders outside it open on click.
 - More room for content: the repository block, toolbar labels and footer were folded into one slim bar; branch, changes and search sit in it, details open on demand. The footer links moved to the View menu.
 - The terminal starts your login shell (`$SHELL -l`), so it loads the same PATH and tools as your regular terminal.
 - GitLocal uses port 4417 when it is free (`GITLOCAL_PORT` overrides), so the address and the browser's saved state stay the same between runs.

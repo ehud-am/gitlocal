@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { isAbsolute } from 'node:path'
 import {
   cloneRepositoryInto,
   countWorkingTreeFolderImpact,
@@ -7,8 +8,10 @@ import {
   getRepoParentPath,
   initializeGitRepository,
   isWorkingTreeBranch,
+  listWorkingTreeDirectoryEntries,
   normalizeRepoRelativePath,
   resolveCurrentBranch,
+  withEntryStats,
 } from '../git/repo.js'
 import { rememberStartupFolder } from '../services/startup-preferences.js'
 import { blockedMutationResponse } from './mutation-response.js'
@@ -264,4 +267,13 @@ export async function deleteFolderHandler(c: Context<{ Variables: Variables }>):
       failed ? 'failed' : 'blocked',
     )
   }
+}
+
+// Lists any folder by absolute path, without git state: the sidebar uses it for the folders
+// around the open folder (the place you opened GitLocal at, when you have since walked into a
+// repository inside it). Entry paths are the entry names.
+export async function folderListHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
+  const path = c.req.query('path') ?? ''
+  if (!isAbsolute(path)) return c.json({ error: 'An absolute folder path is required.' }, 400)
+  return c.json(withEntryStats(path, listWorkingTreeDirectoryEntries(path)).map((node) => ({ ...node, localOnly: false })))
 }

@@ -4,6 +4,7 @@ import { api } from '../../services/api'
 import type { GeneratedLocalVisibility, TreeNode } from '../../types'
 import FileTreeNode from './FileTreeNode'
 import { resolveGeneratedLocalState } from './tree-node-state'
+import { joinAbsolute } from '../../lib/sidebar-root'
 
 interface Props {
   branch: string
@@ -13,6 +14,14 @@ interface Props {
   isGitRepo?: boolean
   generatedLocalVisibility?: GeneratedLocalVisibility
   hideDotfiles?: boolean
+  /**
+   * The sidebar can stay rooted at a folder above the open one (you opened a plain folder and
+   * then walked into a repository inside it). `sidebarRoot` is that folder's absolute path and
+   * `rootPrefix` the open folder's path inside it ('' when the two are the same). Node paths are
+   * relative to the sidebar root; folders outside the open one are listed without git state.
+   */
+  sidebarRoot?: string
+  rootPrefix?: string
   onSelect: (path: string, type: 'file' | 'dir', localOnly: boolean) => void
 }
 
@@ -57,6 +66,8 @@ export default function FileTree({
   isGitRepo = false,
   generatedLocalVisibility = 'show',
   hideDotfiles = false,
+  sidebarRoot = '',
+  rootPrefix = '',
   onSelect,
 }: Props) {
   const [nodeStates, setNodeStates] = useState<Map<string, NodeState>>(new Map())
@@ -74,9 +85,19 @@ export default function FileTree({
     nodeStatesRef.current = nodeStates
   }, [nodeStates])
 
+  const loadChildren = useCallback(async (path: string): Promise<TreeNode[]> => {
+    if (!rootPrefix) return api.getTree(path, branch)
+    if (path === rootPrefix || path.startsWith(`${rootPrefix}/`)) {
+      const nodes = await api.getTree(path.slice(rootPrefix.length + 1), branch)
+      return nodes.map((node) => ({ ...node, path: `${rootPrefix}/${node.path}` }))
+    }
+    const nodes = await api.listFolder(joinAbsolute(sidebarRoot, path))
+    return nodes.map((node) => ({ ...node, path: path ? `${path}/${node.name}` : node.name }))
+  }, [branch, rootPrefix, sidebarRoot])
+
   const { data: roots, isLoading, isError } = useQuery({
-    queryKey: ['tree', '', branch, refreshToken],
-    queryFn: () => api.getTree('', branch),
+    queryKey: ['tree', '', branch, refreshToken, sidebarRoot, rootPrefix],
+    queryFn: () => loadChildren(''),
   })
 
   const toggleDir = useCallback(async (node: TreeNode) => {
@@ -104,7 +125,7 @@ export default function FileTree({
       return next
     })
     try {
-      const children = await api.getTree(node.path, branch)
+      const children = await loadChildren(node.path)
       setNodeStates(prev => {
         const next = new Map(prev)
         next.set(node.path, { expanded: true, loading: false, error: false, children })
@@ -117,7 +138,7 @@ export default function FileTree({
         return next
       })
     }
-  }, [branch])
+  }, [loadChildren])
 
   useEffect(() => {
     const expandedPaths = Array.from(nodeStatesRef.current.entries())
@@ -138,7 +159,7 @@ export default function FileTree({
     let cancelled = false
 
     for (const path of expandedPaths) {
-      api.getTree(path, branch)
+      loadChildren(path)
         .then((children) => {
           if (cancelled) return
           setNodeStates((current) => {
@@ -162,7 +183,7 @@ export default function FileTree({
     return () => {
       cancelled = true
     }
-  }, [branch, refreshToken])
+  }, [loadChildren, refreshToken])
 
   useEffect(() => {
     if (!selectedPath) return
@@ -184,7 +205,7 @@ export default function FileTree({
       })
 
       try {
-        const children = await api.getTree(dirPath, branch)
+        const children = await loadChildren(dirPath)
         setNodeStates((prev) => {
           const next = new Map(prev)
           next.set(dirPath, { expanded: true, loading: false, error: false, children })
@@ -199,7 +220,7 @@ export default function FileTree({
       }
     }, Promise.resolve())
     // nodeStates intentionally omitted: the body reads nodeStatesRef.current, not this reactive value
-  }, [selectedPath, selectedPathType, branch])
+  }, [selectedPath, selectedPathType, loadChildren])
 
   // Clicking a folder's name opens it in the main view and expands it; only a click on the folder
   // that is already open (or on its disclosure arrow) collapses it. Collapsing the folder you just

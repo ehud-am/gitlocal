@@ -7,6 +7,7 @@ import FileTree from './FileTree'
 vi.mock('../../services/api', () => ({
   api: {
     getTree: vi.fn(),
+    listFolder: vi.fn(),
   },
 }))
 
@@ -46,6 +47,27 @@ beforeEach(() => {
 })
 
 describe('FileTree', () => {
+  it('keeps an outer sidebar root: lists outside folders by path and the open repository through the tree API', async () => {
+    mockedApi.listFolder.mockImplementation(async (path: string) =>
+      path === '/demo'
+        ? [{ name: 'repoA', path: '/demo/repoA', type: 'dir', localOnly: false }, { name: 'plain', path: '/demo/plain', type: 'dir', localOnly: false }]
+        : [{ name: 'note.md', path: '/demo/plain/note.md', type: 'file', localOnly: false }])
+    mockedApi.getTree.mockResolvedValue([{ name: 'README.md', path: 'README.md', type: 'file', localOnly: false }])
+    const onSelect = vi.fn()
+
+    renderWithClient(<FileTree {...defaultProps} sidebarRoot="/demo" rootPrefix="repoA" onSelect={onSelect} />)
+
+    fireEvent.click(await screen.findByText('repoA'))
+    fireEvent.click(await screen.findByText('README.md'))
+    expect(mockedApi.getTree).toHaveBeenCalledWith('', 'main')
+    expect(onSelect).toHaveBeenLastCalledWith('repoA/README.md', 'file', false)
+
+    fireEvent.click(screen.getByText('plain'))
+    fireEvent.click(await screen.findByText('note.md'))
+    expect(mockedApi.listFolder).toHaveBeenCalledWith('/demo/plain')
+    expect(onSelect).toHaveBeenLastCalledWith('plain/note.md', 'file', false)
+  })
+
   it('renders loading skeleton while fetching', () => {
     mockedApi.getTree.mockReturnValue(new Promise(() => {}))
 

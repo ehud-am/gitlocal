@@ -13,6 +13,7 @@ import GoToPathDialog from './components/GoToPath/GoToPathDialog'
 import ReadAloudSettingsDialog from './components/ReadAloud/ReadAloudSettingsDialog'
 import { openReadAloudSettings } from './components/ReadAloud/events'
 import { resolveGoToPath } from './lib/go-to-path'
+import { joinAbsolute, pathInside } from './lib/sidebar-root'
 import {
   FolderDeleteDialog,
   GitIdentityDialog,
@@ -197,6 +198,10 @@ export default function App() {
   const savedInitialViewerStateAppliedRef = useRef(false)
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme())
   const [viewerRepoPath, setViewerRepoPath] = useState(initialViewerState.repoPath)
+  const [sidebarRoot, setSidebarRoot] = useState(initialViewerState.sidebarRoot ?? '')
+  // Set before opening a folder the user picked from outside the sidebar (Go to), so the sidebar
+  // is rooted at it instead of staying at a folder above it.
+  const resetSidebarRootRef = useRef(false)
   // Root of the open GitLocal is applying right now; see the repository-change effect below.
   const acceptedOpenRootRef = useRef('')
   // Folder named by the URL GitLocal was loaded with, while it is being opened (a reload or a
@@ -286,6 +291,18 @@ export default function App() {
   }, [baseInfo, gitContext])
 
   const gitIdentity = useGitIdentityDialog(info, queryClient, setStatusMessage)
+
+  // As in Finder, the sidebar keeps the folder you started from while you walk into folders and
+  // repositories inside it; the open folder (whose git state the app shows) moves underneath it.
+  // It moves only when you leave it (going up, or opening a folder elsewhere).
+  const openRoot = info && !info.pickerMode ? info.path : ''
+  useEffect(() => {
+    if (!openRoot) return
+    const reset = resetSidebarRootRef.current
+    resetSidebarRootRef.current = false
+    setSidebarRoot((current) => (!reset && pathInside(current, openRoot) !== null ? current : openRoot))
+  }, [openRoot])
+  const sidebarRootPrefix = (sidebarRoot && openRoot && pathInside(sidebarRoot, openRoot)) || ''
 
   const hasRepoMismatch = Boolean(info && !info.pickerMode && viewerRepoPath && info.path && viewerRepoPath !== info.path)
 
@@ -431,8 +448,9 @@ export default function App() {
       searchTrackedMode,
       searchLimit,
       tabs: fileTabs.map((tab) => tab.path),
+      sidebarRoot,
     }),
-    [currentBranch, fileTabs, generatedLocalVisibility, hideDotfiles, searchCaseSensitive, searchContentKind, searchLimit, searchMode, searchPresentation, searchQuery, searchRootPath, searchTrackedMode, selectedPath, selectedPathType, showRaw, sidebarCollapsed, viewerRepoPath],
+    [currentBranch, fileTabs, sidebarRoot, generatedLocalVisibility, hideDotfiles, searchCaseSensitive, searchContentKind, searchLimit, searchMode, searchPresentation, searchQuery, searchRootPath, searchTrackedMode, selectedPath, selectedPathType, showRaw, sidebarCollapsed, viewerRepoPath],
   )
 
   // Back/Forward, as in Finder: each move to another folder or file adds a browser history entry,
@@ -963,6 +981,7 @@ export default function App() {
       if (!response.ok || !response.rootPath) {
         return response.message || response.error || `GitLocal could not open ${target.path}.`
       }
+      resetSidebarRootRef.current = true
       await applyLocalOpenResponse(response)
       return null
     } catch (error) {
@@ -1176,6 +1195,7 @@ export default function App() {
       return
     }
     restoringHistoryRef.current = true
+    if (target.sidebarRoot) setSidebarRoot(target.sidebarRoot)
     const type = target.pathType === 'file' ? 'file' : 'dir'
     if (!target.repoPath || target.repoPath === viewerRepoPath) {
       navigateTo(target.path, type, false)
@@ -1598,14 +1618,23 @@ export default function App() {
               </button>
               <div className="min-h-0 flex-1 overflow-hidden px-2 pb-3 pt-3">
                 <FileTree
+                  key={sidebarRoot}
                   branch={currentBranch}
                   refreshToken={treeRefreshToken}
-                  selectedPath={visibleSelectedPath}
-                  selectedPathType={visibleSelectedPathType}
+                  selectedPath={sidebarRootPrefix ? [sidebarRootPrefix, visibleSelectedPath].filter(Boolean).join('/') : visibleSelectedPath}
+                  selectedPathType={sidebarRootPrefix && !visibleSelectedPath ? 'dir' : visibleSelectedPathType}
                   isGitRepo={info?.isGitRepo}
                   generatedLocalVisibility={generatedLocalVisibility}
                   hideDotfiles={hideDotfiles}
-                  onSelect={(path, type, localOnly) => {
+                  sidebarRoot={sidebarRoot}
+                  rootPrefix={sidebarRootPrefix}
+                  onSelect={(treePath, type, localOnly) => {
+                    const path = sidebarRootPrefix ? pathInside(sidebarRootPrefix, treePath) : treePath
+                    if (path === null) {
+                      // Outside the open folder: open it the way the path bar does.
+                      if (confirmDiscardChanges()) void openAbsoluteLocation(joinAbsolute(sidebarRoot, treePath))
+                      return
+                    }
                     if (type === 'dir') {
                       handleSelectFolder(path, localOnly)
                       return
