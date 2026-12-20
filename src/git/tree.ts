@@ -105,48 +105,6 @@ function matchesTrackedMode(repoPath: string, path: string, trackedMode: SearchS
   return true
 }
 
-export function filterTreeByGeneratedLocalVisibility(
-  nodes: TreeNode[],
-  visibility: GeneratedLocalVisibility,
-  activePath = '',
-): TreeNode[] {
-  if (visibility === 'show') return nodes
-  return nodes.filter((node) => {
-    const generatedLocalState = node.generatedLocalState ?? (node.localOnly ? 'local-only' : 'tracked')
-    const isTracked = generatedLocalState === 'tracked'
-    const isActivePath = activePath && (node.path === activePath || activePath.startsWith(`${node.path}/`))
-    if (visibility === 'only') return !isTracked || Boolean(isActivePath)
-    return isTracked || Boolean(isActivePath)
-  })
-}
-
-export function searchWorkingTreeByName(repoPath: string, query: string, caseSensitive: boolean): TreeNode[] {
-  const trackedFiles = getTrackedWorkingTreeFiles(repoPath)
-  const entries = getSearchableWorkingTreeEntries(repoPath, '', trackedFiles)
-  const needle = caseSensitive ? query : query.toLowerCase()
-  return entries.filter((entry) => {
-    const hay = caseSensitive ? entry.path : entry.path.toLowerCase()
-    return needle ? hay.includes(needle) : false
-  })
-}
-
-export function searchWorkingTreeByContent(repoPath: string, query: string, caseSensitive: boolean): Array<TreeNode & { snippet: string; line: number }> {
-  const trackedFiles = getTrackedWorkingTreeFiles(repoPath)
-  const entries = getSearchableWorkingTreeEntries(repoPath, '', trackedFiles).filter((entry) => entry.type === 'file')
-  const matches: Array<TreeNode & { snippet: string; line: number }> = []
-
-  for (const entry of entries) {
-    const fullPath = resolve(repoPath, entry.path)
-    if (statSync(fullPath).size > 512_000) continue
-    const snippet = readSnippet(fullPath, query, caseSensitive)
-    if (snippet) {
-      matches.push({ ...entry, ...snippet })
-    }
-  }
-
-  return matches
-}
-
 export function searchWorkingTreeScoped(repoPath: string, query: string, scope: SearchScope): SearchResult[] {
   const trackedFiles = getTrackedWorkingTreeFiles(repoPath)
   const normalizedRoot = normalizeRepoRelativePath(scope.rootPath)

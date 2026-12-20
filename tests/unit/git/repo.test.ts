@@ -39,7 +39,6 @@ import {
   getTrackedPathType,
   getTrackedWorkingTreeFiles,
   nearestExistingRepoPath,
-  nearestExistingTrackedRepoPath,
   readWorkingTreeFile,
   getWorkingTreeChanges,
   getWorkingTreeSyncSummary,
@@ -1201,9 +1200,6 @@ describe('working tree helpers', () => {
       expect(getTrackedPathType(dir, 'docs')).toBe('dir')
       expect(getTrackedPathType(dir, 'docs/guide.md')).toBe('file')
       expect(getTrackedPathType(dir, 'scratch.txt')).toBe('missing')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/guide.md')).toBe('docs/guide.md')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/guide.md/missing')).toBe('docs/guide.md')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/missing/file.md')).toBe('docs')
     } finally {
       cleanup()
     }
@@ -1211,15 +1207,6 @@ describe('working tree helpers', () => {
 
   it('returns an empty tracked file list for invalid repositories', () => {
     expect(getTrackedWorkingTreeFiles(join(tmpdir(), 'definitely-missing-repo'))).toEqual([])
-  })
-
-  it('returns an empty tracked fallback when no tracked path exists', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      expect(nearestExistingTrackedRepoPath(dir, 'missing/file.md')).toBe('')
-    } finally {
-      cleanup()
-    }
   })
 
   it('computes editable state and revision tokens for working-tree files only', () => {

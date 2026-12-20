@@ -948,24 +948,6 @@ export function getTrackedPathType(repoPath: string, filePath: string, trackedFi
   return files.some((candidate) => candidate.startsWith(`${filePath}/`)) ? 'dir' : 'missing'
 }
 
-export function nearestExistingTrackedRepoPath(repoPath: string, filePath: string): string {
-  if (!filePath) return ''
-
-  let current = filePath
-  while (current) {
-    const currentType = getTrackedPathType(repoPath, current)
-    if (currentType === 'file' || currentType === 'dir') {
-      return current
-    }
-
-    const boundary = current.lastIndexOf('/')
-    if (boundary < 0) break
-    current = current.slice(0, boundary)
-  }
-
-  return ''
-}
-
 export function getWorkingTreeRevision(repoPath: string): string {
   const hash = createHash('sha1')
   hash.update(getCurrentBranch(repoPath))
