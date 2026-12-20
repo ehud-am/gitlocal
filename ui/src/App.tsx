@@ -1812,7 +1812,7 @@ export default function App() {
                   void handleBranchChange(nextBranch)
                 }}
                 onEditGitIdentity={info?.isGitRepo ? openGitIdentityDialog : undefined}
-                onOpenSearch={info?.isGitRepo ? openSearch : undefined}
+                onOpenSearch={openSearch}
                 onOpenChangedFiles={info?.isGitRepo ? () => { void openChangedFiles() } : undefined}
                 onCloseChangedFiles={() => setChangedFiles(null)}
                 onOpenChangedFile={handleOpenChangedFile}
@@ -1848,6 +1848,7 @@ export default function App() {
                     trackedMode={searchTrackedMode}
                     limit={searchLimit}
                     autoFocus
+                    isGitRepo={!!info?.isGitRepo}
                     onSearch={({ query, mode, caseSensitive, rootPath, contentKinds, trackedMode, limit }) => {
                       setSearchPresentation('expanded')
                       setSearchQuery(query)

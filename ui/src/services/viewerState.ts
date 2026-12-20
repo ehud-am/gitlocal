@@ -42,6 +42,40 @@ const DEFAULTS: ViewerState = {
   tabs: [],
 }
 
+const VIEW_SETTINGS_KEY = 'gitlocal:view-settings'
+type ViewSettings = Pick<ViewerState, 'sidebarCollapsed' | 'hideDotfiles' | 'generatedLocalVisibility'>
+
+/** View options outlive the URL, so they survive a restart; URL parameters still win. */
+function readViewSettings(): ViewSettings {
+  const fallback = {
+    sidebarCollapsed: DEFAULTS.sidebarCollapsed,
+    hideDotfiles: DEFAULTS.hideDotfiles,
+    generatedLocalVisibility: DEFAULTS.generatedLocalVisibility,
+  }
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(VIEW_SETTINGS_KEY) ?? '{}') as Partial<ViewSettings>
+    return {
+      sidebarCollapsed: parsed.sidebarCollapsed === true,
+      hideDotfiles: parsed.hideDotfiles === true,
+      generatedLocalVisibility: parseGeneratedLocalVisibility(parsed.generatedLocalVisibility ?? null),
+    }
+  } catch {
+    return fallback
+  }
+}
+
+function writeViewSettings(state: ViewerState): void {
+  try {
+    window.localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify({
+      sidebarCollapsed: state.sidebarCollapsed,
+      hideDotfiles: state.hideDotfiles,
+      generatedLocalVisibility: state.generatedLocalVisibility,
+    }))
+  } catch {
+    // Storage can be unavailable (private mode); the URL still holds the settings.
+  }
+}
+
 function parseBoolean(value: string | null, fallback: boolean): boolean {
   if (value === null) return fallback
   return value === 'true'
@@ -108,6 +142,7 @@ function parseTabs(values: string[]): string[] {
 
 export function readViewerState(): ViewerState {
   const params = getParams()
+  const saved = readViewSettings()
   const presentation = params.get('searchPresentation')
   const searchPresentation: SearchPresentation = presentation === 'expanded' ? 'expanded' : 'collapsed'
   const searchModeParam = params.get('searchMode')
@@ -127,9 +162,11 @@ export function readViewerState(): ViewerState {
           ? 'file'
           : DEFAULTS.pathType,
     raw: parseBoolean(params.get('raw'), DEFAULTS.raw),
-    sidebarCollapsed: parseBoolean(params.get('sidebarCollapsed'), DEFAULTS.sidebarCollapsed),
-    hideDotfiles: parseBoolean(params.get('hideDotfiles'), DEFAULTS.hideDotfiles),
-    generatedLocalVisibility: parseGeneratedLocalVisibility(params.get('generatedLocalVisibility')),
+    sidebarCollapsed: parseBoolean(params.get('sidebarCollapsed'), saved.sidebarCollapsed),
+    hideDotfiles: parseBoolean(params.get('hideDotfiles'), saved.hideDotfiles),
+    generatedLocalVisibility: params.has('generatedLocalVisibility')
+      ? parseGeneratedLocalVisibility(params.get('generatedLocalVisibility'))
+      : saved.generatedLocalVisibility,
     searchRootPath: params.get('searchRootPath') ?? DEFAULTS.searchRootPath,
     searchContentKind: parseSearchContentKind(params.get('searchContentKind')),
     searchTrackedMode: parseSearchTrackedMode(params.get('searchTrackedMode')),
@@ -165,6 +202,8 @@ export function writeViewerState(partial: Partial<ViewerState>): ViewerState {
   for (const tab of next.tabs ?? []) params.append('tab', tab)
 
   writeParams(params)
+  // Saved on every write, so a parameter left out of the URL reads back as this value.
+  writeViewSettings(next)
   return next
 }
 

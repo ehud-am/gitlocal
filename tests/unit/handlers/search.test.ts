@@ -46,6 +46,22 @@ describe('searchHandler', () => {
 
   afterAll(() => cleanup())
 
+  it('searches every file in a plain folder, whatever tracked mode is asked for', async () => {
+    const plain = mkdtempSync(join(tmpdir(), 'gitlocal-plain-search-test-'))
+    try {
+      writeFileSync(join(plain, 'notes.md'), 'plain folder needle\n')
+      const client = testClient(createApp(plain))
+      const res = await client.api.search.$get({
+        query: { query: 'needle', mode: 'both', trackedMode: 'tracked-only' },
+      })
+      const body = await res.json()
+      expect(body.scope.trackedMode).toBe('include-generated-local')
+      expect(body.results.map((result: { path: string }) => result.path)).toContain('notes.md')
+    } finally {
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+
   it('returns name search matches', async () => {
     const client = testClient(createApp(dir))
     const res = await client.api.search.$get({

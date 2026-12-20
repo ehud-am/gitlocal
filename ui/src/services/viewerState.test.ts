@@ -29,6 +29,25 @@ describe('viewerState', () => {
     clearRecentItems()
   })
 
+  it('remembers view options across launches when the URL does not carry them', () => {
+    writeViewerState({ hideDotfiles: true, sidebarCollapsed: true, generatedLocalVisibility: 'show' })
+    window.history.replaceState(null, '', '/')
+    expect(readViewerState()).toMatchObject({ hideDotfiles: true, sidebarCollapsed: true, generatedLocalVisibility: 'show' })
+    window.history.replaceState(null, '', '/?generatedLocalVisibility=only')
+    expect(readViewerState().generatedLocalVisibility).toBe('only')
+    window.localStorage.setItem('gitlocal:view-settings', '{not json')
+    window.history.replaceState(null, '', '/')
+    expect(readViewerState()).toMatchObject({ hideDotfiles: false, sidebarCollapsed: false, generatedLocalVisibility: 'hide' })
+  })
+
+  it('keeps working when storage refuses writes', () => {
+    Object.defineProperty(window, 'localStorage', {
+      value: { getItem: () => null, setItem: () => { throw new Error('quota') }, removeItem: () => undefined },
+      writable: true,
+    })
+    expect(writeViewerState({ hideDotfiles: true }).hideDotfiles).toBe(true)
+  })
+
   it('reads empty defaults from the URL', () => {
     expect(readViewerState()).toEqual({
       repoPath: '',
