@@ -147,7 +147,7 @@ describe('gitlocal.dev multi-page site', () => {
     for (const p of pages) {
       const nav = /<nav class="nav-links"[^>]*>([\s\S]*?)<\/nav>/.exec(p.html)?.[1] ?? ''
       const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!)
-      const internal = hrefs.filter((h) => !h.startsWith('https://github.com'))
+      const internal = hrefs.filter((h) => !/^https:\/\/github\.com\//.test(h))
       expect(internal.map((h) => h.replace(/^https:\/\/gitlocal\.dev\//, '').replace(/^(?:\.\.\/)+/, '')), p.route).toEqual(expected)
       expect(hrefs.some((h) => h === 'https://github.com/ehud-am/gitlocal'), `${p.route} GitHub link`).toBe(true)
     }
