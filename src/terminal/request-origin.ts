@@ -1,4 +1,4 @@
-// A terminal session runs arbitrary commands, so its endpoints only answer requests that come
+// The API and terminal sessions read and change local files and run commands, so they only answer requests that come
 // from GitLocal's own loopback origin. The server listens on 127.0.0.1, but that alone doesn't
 // stop a web page from reaching it: WebSockets aren't covered by CORS (any site can open one to
 // 127.0.0.1 and would only need a session id), and a DNS-rebinding page is same-origin with the
@@ -28,6 +28,6 @@ export function isLoopbackOrigin(origin: string | undefined): boolean {
   }
 }
 
-export function isTrustedTerminalRequest(hostHeader: string | undefined, origin: string | undefined): boolean {
+export function isLoopbackRequest(hostHeader: string | undefined, origin: string | undefined): boolean {
   return isLoopbackHostHeader(hostHeader) && isLoopbackOrigin(origin)
 }

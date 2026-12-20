@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isLoopbackHostHeader, isLoopbackOrigin, isTrustedTerminalRequest } from '../../../src/terminal/request-origin.js'
+import { isLoopbackHostHeader, isLoopbackOrigin, isLoopbackRequest } from '../../../src/terminal/request-origin.js'
 
 describe('terminal request origin checks', () => {
   it('accepts loopback Host headers with or without a port, and a missing one', () => {
@@ -25,8 +25,8 @@ describe('terminal request origin checks', () => {
   })
 
   it('requires both checks to pass', () => {
-    expect(isTrustedTerminalRequest('127.0.0.1:1', 'http://127.0.0.1:1')).toBe(true)
-    expect(isTrustedTerminalRequest('evil.example:1', 'http://127.0.0.1:1')).toBe(false)
-    expect(isTrustedTerminalRequest('127.0.0.1:1', 'https://evil.example')).toBe(false)
+    expect(isLoopbackRequest('127.0.0.1:1', 'http://127.0.0.1:1')).toBe(true)
+    expect(isLoopbackRequest('evil.example:1', 'http://127.0.0.1:1')).toBe(false)
+    expect(isLoopbackRequest('127.0.0.1:1', 'https://evil.example')).toBe(false)
   })
 })

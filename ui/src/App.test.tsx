@@ -586,6 +586,12 @@ describe('App', () => {
     await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp/other'))
   })
 
+  it('names the open file or folder in the window title', async () => {
+    window.history.replaceState(null, '', '/?branch=main&path=docs/guide.md&pathType=file')
+    renderWithClient()
+    await waitFor(() => expect(document.title).toBe('guide.md - GitLocal'))
+  })
+
   it('opens the enclosing folder from Ctrl+Up, and ignores it while typing', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=docs&pathType=dir')
 

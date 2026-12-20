@@ -79,6 +79,7 @@ export default function PathBar({ rootPath, isGitRepo, selectedPath, selectedPat
                 <span className="path-bar-current" aria-current="page" title={segment.absolutePath}>
                   {segment.isRepositoryRoot ? <RepositoryIcon /> : null}
                   {segment.label}
+                  {segment.isRepositoryRoot ? <span className="sr-only"> (Git repository)</span> : null}
                 </span>
               ) : (
                 <button
@@ -89,6 +90,7 @@ export default function PathBar({ rootPath, isGitRepo, selectedPath, selectedPat
                 >
                   {segment.isRepositoryRoot ? <RepositoryIcon /> : null}
                   {segment.label}
+                  {segment.isRepositoryRoot ? <span className="sr-only"> (Git repository)</span> : null}
                 </button>
               )}
             </li>

@@ -81,7 +81,12 @@ export default function FileTreeNode({ node, isExpanded, isSelected, depth, show
       </span>
       <div className="file-tree-node-label">
         <span className="file-tree-node-name" title={node.name}>{node.name}</span>
-        {node.gitRepository ? <MetaTag label="Git" icon="git" tone="neutral" compact /> : null}
+        {node.gitRepository ? (
+          <>
+            <span aria-hidden="true"><MetaTag label="Git" icon="git" tone="neutral" compact /></span>
+            <span className="sr-only">, Git repository</span>
+          </>
+        ) : null}
         {showLocalOnly && localLabel ? <MetaTag label={localLabel} icon="local-only" tone="neutral" compact /> : null}
         {syncState ? <MetaTag label={syncState.label} icon={syncState.icon} tone={syncState.tone} compact /> : null}
       </div>

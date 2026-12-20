@@ -1,4 +1,4 @@
-import { Hono, type Context, type Next } from 'hono'
+import { Hono } from 'hono'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -44,7 +44,7 @@ import {
   createTerminalSessionHandler,
   listTerminalSessionsHandler,
 } from './handlers/terminal.js'
-import { isTrustedTerminalRequest } from './terminal/request-origin.js'
+import { isLoopbackRequest } from './terminal/request-origin.js'
 import {
   getTerminalPanelPreferenceHandler,
   updateTerminalPanelPreferenceHandler,
@@ -316,6 +316,16 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
     await next()
   })
 
+  // The API reads and changes local files and runs local commands, so it answers only GitLocal's
+  // own loopback origin. Listening on 127.0.0.1 is not enough: any web page can send a simple
+  // cross-site POST there (no preflight), and a DNS-rebinding page can read responses.
+  app.use('/api/*', async (c, next) => {
+    if (!isLoopbackRequest(c.req.header('host'), c.req.header('origin'))) {
+      return c.json({ error: 'Forbidden' }, 403)
+    }
+    await next()
+  })
+
   // API routes
   app.get('/api/info', infoHandler)
   app.get('/api/startup-folder', startupFolderHandler)
@@ -348,27 +358,11 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.get('/api/path/complete', pathCompleteHandler)
   app.get('/api/search', searchHandler)
   app.get('/api/sync', syncHandler)
-  app.use('/api/terminal/*', async (c, next) => {
-    if (!isTrustedTerminalRequest(c.req.header('host'), c.req.header('origin'))) {
-      return c.json({ error: 'Forbidden' }, 403)
-    }
-    await next()
-  })
   app.post('/api/terminal/sessions', createTerminalSessionHandler)
   app.get('/api/terminal/sessions', listTerminalSessionsHandler)
   app.delete('/api/terminal/sessions/:id', closeTerminalSessionHandler)
   app.get('/api/terminal-panel-preference', getTerminalPanelPreferenceHandler)
   app.put('/api/terminal-panel-preference', updateTerminalPanelPreferenceHandler)
-  // Read aloud runs local commands (`say`, `open`), so like the terminal it answers only GitLocal's
-  // own loopback origin.
-  const requireLoopback = async (c: Context, next: Next) => {
-    if (!isTrustedTerminalRequest(c.req.header('host'), c.req.header('origin'))) {
-      return c.json({ error: 'Forbidden' }, 403)
-    }
-    await next()
-  }
-  app.use('/api/tts/*', requireLoopback)
-  app.use('/api/read-aloud-preference', requireLoopback)
   app.get('/api/tts/voices', ttsVoicesHandler)
   app.post('/api/tts/say', ttsSayHandler)
   app.post('/api/tts/open-voice-settings', ttsOpenSettingsHandler)
