@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0 - 2026-12-20
 
 - Finder-style navigation, the same in a git repository and a plain folder:
   - Back, Forward and Enclosing Folder buttons; Cmd/Ctrl+Up opens the enclosing folder; browser Back/Forward work, also across folders.
@@ -27,8 +27,9 @@
 - Accessibility: path bar buttons show a focus ring; the toolbar and path bar wrap instead of clipping in narrow windows and at high zoom; the window title names the open file or folder; status messages are announced reliably; the terminal is a labeled region; Home/End work in the sidebar; Git repositories are named as such for screen readers; two low-contrast texts fixed (JSON summary, dark-theme primary buttons).
 - Internal: the 1,843-line `src/git/repo.ts` is split by concern into `git-run`, `paths`, `info`, `context`, `status`, `branch-switch`, `working-tree`, `file-type` and `version` modules, with no import cycles and no behavior change.
 - Removed: the repository dashboard (key documents, recent files, recently changed; the folder list, README and changes chip cover these), the folder picker page, and the commit, sync, commit-list, navigation-hints, folder-browse and create-child API routes, the repository-boundary dialog, and three unused UI dependencies.
+- Dependencies: in-range updates (hono 5.0.3, @hono/node-server 2.1.13, ws 8.23.4, TypeScript 7.1.2, Vite 8.4.4, Radix UI, TanStack Query, highlight.js 11.13.0, papaparse 5.7.2, knip 6.57.0).
 
-## 0.20.1 - Unreleased
+## 0.20.1 - 2026-12-12
 
 - Release of the 0.20.0 changes below with the macOS app and Homebrew cask. The 0.20.0 GitHub release was published by hand before the release workflow ran; GitHub releases here are immutable, so the macOS app could not be attached to it. 0.20.0 is on npm only.
 - The release workflow stops before publishing anything when the GitHub release for the version is already published without the macOS app, and a rerun no longer fails on an npm version that is already published or on a release that already has the app attached.
