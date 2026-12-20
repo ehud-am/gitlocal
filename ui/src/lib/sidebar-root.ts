@@ -16,3 +16,20 @@ export function joinAbsolute(root: string, relative: string): string {
   const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
   return `${root.replace(/[\\/]+$/, '')}${separator}${relative.split('/').join(separator)}`
 }
+
+/** The parent folder of an absolute path, or '' at a filesystem root (/ or C:\). */
+export function parentFolder(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, '')
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (cut < 0) return ''
+  if (cut === 0) return trimmed.length > 1 ? '/' : ''
+  const parent = trimmed.slice(0, cut)
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent
+}
+
+/** The deepest folder that contains both absolute paths (the paths themselves count). */
+export function commonFolder(a: string, b: string): string {
+  let candidate = a
+  while (candidate && pathInside(candidate, b) === null) candidate = parentFolder(candidate)
+  return candidate
+}

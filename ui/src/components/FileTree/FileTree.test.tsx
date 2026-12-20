@@ -68,6 +68,34 @@ describe('FileTree', () => {
     expect(onSelect).toHaveBeenLastCalledWith('plain/note.md', 'file', false)
   })
 
+  it('roots the tree at a subfolder of the open repository and offers the enclosing folder', async () => {
+    mockedApi.getTree.mockImplementation(async (path: string) =>
+      path === 'docs'
+        ? [{ name: 'api', path: 'docs/api', type: 'dir', localOnly: false }, { name: 'guide.md', path: 'docs/guide.md', type: 'file', localOnly: false }]
+        : [{ name: 'ref.md', path: 'docs/api/ref.md', type: 'file', localOnly: false }])
+    const onSelect = vi.fn()
+    const onOpenParent = vi.fn()
+
+    renderWithClient(<FileTree {...defaultProps} subRoot="docs" onSelect={onSelect} onOpenParent={onOpenParent} />)
+
+    fireEvent.click(await screen.findByText('guide.md'))
+    expect(onSelect).toHaveBeenLastCalledWith('guide.md', 'file', false)
+    fireEvent.click(screen.getByText('api'))
+    fireEvent.click(await screen.findByText('ref.md'))
+    expect(mockedApi.getTree).toHaveBeenCalledWith('docs/api', 'main')
+    expect(onSelect).toHaveBeenLastCalledWith('api/ref.md', 'file', false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enclosing folder' }))
+    expect(onOpenParent).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no enclosing folder row without a handler', async () => {
+    mockedApi.getTree.mockResolvedValue([{ name: 'README.md', path: 'README.md', type: 'file', localOnly: false }])
+    renderWithClient(<FileTree {...defaultProps} />)
+    expect(await screen.findByText('README.md')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enclosing folder' })).not.toBeInTheDocument()
+  })
+
   it('renders loading skeleton while fetching', () => {
     mockedApi.getTree.mockReturnValue(new Promise(() => {}))
 

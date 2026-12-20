@@ -10,6 +10,10 @@
   - Git repositories inside a folder are marked; `.git` is hidden everywhere.
   - Going up from a repository root opens the parent folder without a dialog.
   - The sidebar keeps the folder you started from when you open a repository inside it. Git state (branch, changes, badges) follows the open repository; folders outside it open on click.
+- The sidebar has a ".." row again: it moves the sidebar up one folder, past the open folder or repository if needed.
+- "Focus sidebar on this folder" (folder ⋮ menu) roots the sidebar at a subfolder, as if GitLocal had been started there. The sidebar stays where you put it while you browse inside it, widens to the nearest common folder when you open something outside it, and ".." walks back out.
+- Find in file rebuilt as a one-line find bar: it searches what the preview shows (Markdown, code, JSON, CSV, Excel, Word, PowerPoint, the PDF text layer and the HTML preview), highlights every match, scrolls to the current one, and shows "n of m". Enter / Shift+Enter step through matches, Esc closes, Ctrl+F or Cmd+F opens it (also from inside the HTML preview), and the query is kept when you close it or open another file.
+- Less space above file and folder content: the file name row is gone (the tab and path bar already show it); file and folder actions sit in the tab row as icons; the folder header and README header are one short line each.
 - More room for content: the repository block, toolbar labels and footer were folded into one slim bar; branch, changes and search sit in it, details open on demand. The footer links moved to the View menu.
 - The terminal starts your login shell (`$SHELL -l`), so it loads the same PATH and tools as your regular terminal.
 - GitLocal uses port 4417 when it is free (`GITLOCAL_PORT` overrides), so the address and the browser's saved state stay the same between runs.

@@ -32,8 +32,6 @@ export interface PreviewComponentProps {
   showRaw: boolean
   jsonRoot: JsonTreeNode | null
   jsonError: string | null
-  findQuery: string
-  findCaseSensitive: boolean
   onNavigate: (path: string) => void
   setSelectionRoot: (element: HTMLElement | null) => void
 }
@@ -61,7 +59,7 @@ function ImagePreview({ data, selectedPath, setSelectionRoot }: PreviewComponent
   )
 }
 
-function MarkdownPreview({ data, selectedPath, selectedFileName, branch, showRaw, findQuery, findCaseSensitive, onNavigate, setSelectionRoot }: PreviewComponentProps) {
+function MarkdownPreview({ data, selectedPath, selectedFileName, branch, showRaw, onNavigate, setSelectionRoot }: PreviewComponentProps) {
   if (showRaw) {
     return (
       <div ref={setSelectionRoot}>
@@ -83,8 +81,6 @@ function MarkdownPreview({ data, selectedPath, selectedFileName, branch, showRaw
           content={data.content}
           currentPath={selectedPath}
           branch={branch}
-          findQuery={findQuery}
-          findCaseSensitive={findCaseSensitive}
           onNavigate={onNavigate}
         />
       </Suspense>

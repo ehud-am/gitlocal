@@ -667,6 +667,37 @@ pre {
   padding: 0.5rem 0;
 }
 
+/* ".." sits on top of the tree, as its first row. */
+.file-tree-parent {
+  display: flex;
+  align-items: center;
+  margin-bottom: -0.5rem;
+  padding: 0.4rem 0.75rem 0.3rem 1.6rem;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-tree-parent:hover {
+  background: var(--muted);
+}
+
+.file-tree-parent:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.file-tree-parent + .file-tree {
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  padding-top: 0;
+}
+
 .file-tree-node {
   display: flex;
   align-items: center;
@@ -1122,12 +1153,6 @@ pre {
   padding: 0.75rem;
 }
 
-.markdown-find-highlight {
-  border-radius: 4px;
-  background: var(--warning-soft);
-  color: var(--foreground);
-  padding: 0 0.08em;
-}
 
 .content-panel.empty {
   display: flex;
@@ -1180,8 +1205,15 @@ pre {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
-  padding: 1rem;
+  padding: 0.5rem 1rem 1rem;
   margin-top: 0.75rem;
+}
+
+.content-readme-heading {
+  margin: 0 0 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .content-directory-header,
@@ -1321,7 +1353,6 @@ pre {
 }
 
 .content-directory-table-wrap {
-  margin-top: 0.625rem;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -2367,7 +2398,8 @@ pre {
 /* Finder-style folder list */
 .content-directory-toolbar {
   align-items: center;
-  min-height: 2rem;
+  min-height: 1.75rem;
+  margin: -0.25rem 0 0.5rem;
 }
 
 .content-directory-count {
@@ -2450,4 +2482,138 @@ pre {
   font-size: 0.95rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* File actions in the tab row: small icon buttons. */
+.file-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.content-file-toolbar {
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-share-actions-inline {
+  gap: 0.25rem;
+}
+
+.tab-strip-tool {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.tab-strip-tool:hover,
+.tab-strip-tool[aria-pressed='true'],
+.tab-strip-tool[data-state='open'] {
+  background: var(--muted-strong);
+  color: var(--foreground);
+}
+
+.tab-strip-tool:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.tab-strip-tool .copy-button-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Find in file: one line above the content. */
+.find-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+}
+
+.find-bar-input {
+  min-width: 8rem;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.2rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.find-bar-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.find-bar-status {
+  min-width: 5.5rem;
+  padding-inline: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.find-bar-button {
+  display: inline-flex;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.find-bar-button:hover:not(:disabled),
+.find-bar-case.is-on {
+  background: var(--muted-strong);
+}
+
+.find-bar-case.is-on {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.find-bar-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.find-bar-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+::highlight(find-match) {
+  background-color: #fff3a3;
+  color: inherit;
+}
+
+::highlight(find-current) {
+  background-color: #ff9632;
+  color: #000;
+}
+
+.dark ::highlight(find-match) {
+  background-color: #6b5a00;
+  color: inherit;
 }

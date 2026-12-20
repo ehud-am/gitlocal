@@ -33,6 +33,8 @@ export default defineConfig({
         'src/components/ContentPanel/PptxViewer.tsx',
         'src/components/ContentPanel/DocxViewer.tsx',
         'src/components/ContentPanel/HtmlViewer.tsx',
+        'src/components/ContentPanel/FindBar.tsx',
+        'src/components/ContentPanel/dom-find.ts',
         'src/components/ContentPanel/pptx/*.{ts,tsx}',
         'src/components/ContentPanel/docx/*.{ts,tsx}',
         'src/components/ContentPanel/ooxml/*.{ts,tsx}',

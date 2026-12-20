@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../services/api'
 import type {
@@ -22,6 +23,7 @@ import { FileIcon, FolderIcon } from '../FileTree/FileTreeNode'
 import { basenameOf, parentPathOf } from '../../lib/utils'
 import { isSelectAllShortcut, selectContentPanelScope } from './content-panel-selection'
 import CopyButton from './CopyButton'
+import FindBar from './FindBar'
 import { parseJsonTree } from './json-tree'
 import { previewRegistry } from './preview-registry'
 import type { ReadAloudBarHandle } from '../ReadAloud/ReadAloudBar'
@@ -67,6 +69,8 @@ interface Props {
   selectedPathLocalOnly?: boolean
   selectedPathSyncState?: FileSyncState | 'none'
   nativeFindToken?: number
+  /** Where the file actions go: the tab row. Without it they get a row above the content. */
+  toolbarSlot?: HTMLElement | null
   nativeSelectAllToken?: number
   branch: string
   isGitRepo?: boolean
@@ -78,6 +82,8 @@ interface Props {
   onMutationComplete?: (event: FileMutationEvent) => void
   onCreateFolderComplete?: (event: FolderMutationEvent) => void
   onDeleteFolder?: (path: string) => void
+  /** Makes the shown folder the sidebar's top folder, as if GitLocal had been opened there. */
+  onFocusSidebar?: (path: string) => void
   // Folder actions the folder picker also offers, so both pages can do the same things.
   onInitGit?: (path: string) => void
   onCloneInto?: (path: string) => void
@@ -95,15 +101,6 @@ interface Props {
   onStatusMessage?: (message: string) => void
 }
 
-
-interface InFileMatch {
-  id: string
-  line: number
-  column: number
-  before: string
-  match: string
-  after: string
-}
 
 function KebabIcon() {
   return (
@@ -157,41 +154,6 @@ function formatActivePathLabel(path: string, localOnly: boolean, isGitRepo: bool
   return isGitRepo && localOnly ? `root/${path}` : path
 }
 
-function findInFileMatches(content: string, query: string, caseSensitive: boolean): InFileMatch[] {
-  const trimmedQuery = query.trim()
-  if (!trimmedQuery) return []
-
-  const normalizedNeedle = caseSensitive ? trimmedQuery : trimmedQuery.toLowerCase()
-
-  return content.split('\n').flatMap((lineText, index) => {
-    const haystack = caseSensitive ? lineText : lineText.toLowerCase()
-    const matches: InFileMatch[] = []
-    let searchFrom = 0
-
-    while (searchFrom <= haystack.length - normalizedNeedle.length) {
-      const foundAt = haystack.indexOf(normalizedNeedle, searchFrom)
-      if (foundAt < 0) break
-
-      const matchEnd = foundAt + trimmedQuery.length
-      const snippetStart = Math.max(0, foundAt - 28)
-      const snippetEnd = Math.min(lineText.length, matchEnd + 36)
-
-      matches.push({
-        id: `${index + 1}:${foundAt}`,
-        line: index + 1,
-        column: foundAt + 1,
-        before: `${snippetStart > 0 ? '…' : ''}${lineText.slice(snippetStart, foundAt)}`,
-        match: lineText.slice(foundAt, matchEnd),
-        after: `${lineText.slice(matchEnd, snippetEnd)}${snippetEnd < lineText.length ? '…' : ''}`,
-      })
-
-      searchFrom = foundAt + Math.max(trimmedQuery.length, 1)
-    }
-
-    return matches
-  })
-}
-
 export default function ContentPanel({
   canMutateFiles,
   refreshToken,
@@ -200,6 +162,7 @@ export default function ContentPanel({
   selectedPathLocalOnly = false,
   selectedPathSyncState = 'none',
   nativeFindToken = 0,
+  toolbarSlot = null,
   nativeSelectAllToken = 0,
   branch,
   isGitRepo = false,
@@ -211,6 +174,7 @@ export default function ContentPanel({
   onMutationComplete,
   onCreateFolderComplete,
   onDeleteFolder,
+  onFocusSidebar,
   onInitGit,
   onCloneInto,
   onOpenParent,
@@ -235,7 +199,8 @@ export default function ContentPanel({
   const [fileFindOpen, setFileFindOpen] = useState(false)
   const [fileFindQuery, setFileFindQuery] = useState('')
   const [fileFindCaseSensitive, setFileFindCaseSensitive] = useState(false)
-  const [activeFileFindIndex, setActiveFileFindIndex] = useState(0)
+  const [findFocusToken, setFindFocusToken] = useState(0)
+  const [findContainer, setFindContainer] = useState<HTMLDivElement | null>(null)
   // Folder view selection, as in Finder: one click selects a row, a double click or Enter opens it.
   const [activeRowPath, setActiveRowPath] = useState('')
   const rowElements = useRef(new Map<string, HTMLTableRowElement>())
@@ -253,7 +218,6 @@ export default function ContentPanel({
   useEffect(() => {
     if (revealRow) setActiveRowPath(revealRow.path)
   }, [revealRow])
-  const fileFindInputRef = useRef<HTMLInputElement | null>(null)
   const panelRootRef = useRef<HTMLDivElement | null>(null)
   const selectionRootRef = useRef<HTMLElement | null>(null)
   const previousNativeFindTokenRef = useRef(nativeFindToken)
@@ -300,10 +264,6 @@ export default function ContentPanel({
     setFormError('')
     setBusy(false)
     setFileDeleteConfirmationName('')
-    setFileFindOpen(false)
-    setFileFindQuery('')
-    setFileFindCaseSensitive(false)
-    setActiveFileFindIndex(0)
   }, [branch, selectedPath, selectedPathType])
 
   useEffect(() => {
@@ -327,37 +287,40 @@ export default function ContentPanel({
 
   const canSearchCurrentFile = Boolean(data && data.type !== 'binary' && data.type !== 'image' && data.type !== 'pdf')
   const canDeleteCurrentFolder = canMutateFiles && selectedPathType === 'dir' && Boolean(selectedPath)
-  const trimmedFileFindQuery = fileFindQuery.trim()
-  const fileFindMatches = useMemo(
-    () => (canSearchCurrentFile ? findInFileMatches(data?.content ?? '', trimmedFileFindQuery, fileFindCaseSensitive) : []),
-    [canSearchCurrentFile, data?.content, fileFindCaseSensitive, trimmedFileFindQuery],
-  )
-  const activeFileFindMatch = fileFindMatches[activeFileFindIndex] ?? null
-  const visibleFileFindMatches = useMemo(() => fileFindMatches.slice(0, 12), [fileFindMatches])
+  // Find searches what the preview shows, so it works for every preview with text in it.
+  const canFind = Boolean(data && data.type !== 'binary' && data.type !== 'image' && data.type !== 'svg')
+  const dataType = data?.type ?? ''
+  const getFindRoot = useCallback(() => selectionScope(selectionRootRef.current, dataType), [dataType])
 
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
 
-  useEffect(() => {
-    setActiveFileFindIndex(0)
-  }, [fileFindCaseSensitive, trimmedFileFindQuery])
 
-  useEffect(() => {
-    if (activeFileFindIndex < fileFindMatches.length) return
-    setActiveFileFindIndex(0)
-  }, [activeFileFindIndex, fileFindMatches.length])
+  function openFind(): void {
+    setFileFindOpen(true)
+    setFindFocusToken((token) => token + 1)
+  }
 
   useEffect(() => {
     if (nativeFindToken === previousNativeFindTokenRef.current) return
     previousNativeFindTokenRef.current = nativeFindToken
-    if (!canSearchCurrentFile || mode !== 'view') return
+    if (canFind && mode === 'view') openFind()
+  }, [canFind, mode, nativeFindToken])
 
-    setFileFindOpen(true)
-    window.setTimeout(() => {
-      fileFindInputRef.current?.focus()
-    }, 0)
-  }, [canSearchCurrentFile, mode, nativeFindToken])
+  // Ctrl/Cmd+F opens GitLocal's find while a file is shown (not while typing in an editor or the terminal).
+  useEffect(() => {
+    if (!canFind || mode !== 'view') return
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'f' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('textarea, [contenteditable="true"], .xterm, [role="dialog"]')) return
+      event.preventDefault()
+      openFind()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [canFind, mode])
 
   useEffect(() => {
     if (nativeSelectAllToken === previousNativeSelectAllTokenRef.current) return
@@ -461,10 +424,6 @@ export default function ContentPanel({
     return window.confirm('Discard your unsaved file changes?')
   }
 
-  function cycleFileFindMatch(direction: 1 | -1): void {
-    if (fileFindMatches.length === 0) return
-    setActiveFileFindIndex((currentIndex) => (currentIndex + direction + fileFindMatches.length) % fileFindMatches.length)
-  }
 
   async function refreshFileQueries(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: ['file'] })
@@ -666,6 +625,80 @@ export default function ContentPanel({
     const rowKeys = [...(onOpenParent ? [parentRowKey] : []), ...rows.map((entry) => entry.path)]
     const focusedRowKey = rowKeys.includes(activeRowPath) ? activeRowPath : rowKeys[0]
 
+    const renderFolderToolbar = (inTabs: boolean) => (
+      <div className={inTabs ? 'file-toolbar' : 'content-directory-header content-directory-toolbar'}>
+        <div className="content-active-heading-row">
+          <span className="content-directory-count">{rows.length === 1 ? '1 item' : `${rows.length} items`}</span>
+          {showSelectedLocalOnly && path ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
+        </div>
+        <div className="content-directory-controls">
+          {hiddenDotfileCount > 0 ? (
+            <span className="dotfile-toggle-count">{hiddenDotfileCount} hidden</span>
+          ) : null}
+          {canMutateFiles ? (
+            inTabs ? (
+              <button type="button" className="tab-strip-tool" aria-label="New folder" title="Create a folder here" onClick={beginCreateFolderMode}>
+                <FolderPlusIcon />
+              </button>
+            ) : (
+              <Button type="button" variant="ghost" size="sm" onClick={beginCreateFolderMode} title="Create a folder here">
+                <FolderPlusIcon />
+                New folder
+              </Button>
+            )
+          ) : null}
+          {canMutateFiles || onFocusSidebar ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`${inTabs ? 'tab-strip-tool' : 'panel-icon-button'} content-actions-trigger`}
+                  aria-label={`Folder actions for ${formatActivePathLabel(path, selectedPathLocalOnly, isGitRepo)}`}
+                >
+                  <KebabIcon />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {onFocusSidebar ? (
+                  <DropdownMenuItem onSelect={() => onFocusSidebar(path)}>
+                    Focus sidebar on this folder
+                  </DropdownMenuItem>
+                ) : null}
+                {canMutateFiles ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => { void beginCreateMode() }}>
+                      {path ? 'New file here' : 'New file'}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => { void beginCreateFolderMode() }}>
+                      {path ? 'New folder here' : 'New folder'}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+                {canMutateFiles && onInitGit && !isGitRepo ? (
+                  <DropdownMenuItem onSelect={() => onInitGit(path)}>
+                    Run git init
+                  </DropdownMenuItem>
+                ) : null}
+                {canMutateFiles && onCloneInto ? (
+                  <DropdownMenuItem onSelect={() => onCloneInto(path)}>
+                    Clone into subfolder
+                  </DropdownMenuItem>
+                ) : null}
+                {canMutateFiles && canDeleteCurrentFolder ? (
+                  <DropdownMenuItem
+                    className="dropdown-danger"
+                    onSelect={() => onDeleteFolder?.(path)}
+                  >
+                    Delete folder
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </div>
+    )
+
     function openRow(key: string): void {
       if (key === parentRowKey) {
         onOpenParent?.()
@@ -732,62 +765,7 @@ export default function ContentPanel({
             className="content-directory-panel"
             aria-label={path ? `Contents of ${path}` : 'Current folder contents'}
           >
-            <div className="content-directory-header content-directory-toolbar">
-              <div className="content-active-heading-row">
-                <span className="content-directory-count">{rows.length === 1 ? '1 item' : `${rows.length} items`}</span>
-                {showSelectedLocalOnly && path ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
-              </div>
-              <div className="content-directory-controls">
-                {hiddenDotfileCount > 0 ? (
-                  <span className="dotfile-toggle-count">{hiddenDotfileCount} hidden</span>
-                ) : null}
-                {canMutateFiles ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={beginCreateFolderMode} title="Create a folder here">
-                    <FolderPlusIcon />
-                    New folder
-                  </Button>
-                ) : null}
-                {canMutateFiles ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="panel-icon-button content-actions-trigger"
-                        aria-label={`Folder actions for ${formatActivePathLabel(path, selectedPathLocalOnly, isGitRepo)}`}
-                      >
-                        <KebabIcon />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => { void beginCreateMode() }}>
-                        {path ? 'New file here' : 'New file'}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => { void beginCreateFolderMode() }}>
-                        {path ? 'New folder here' : 'New folder'}
-                      </DropdownMenuItem>
-                      {onInitGit && !isGitRepo ? (
-                        <DropdownMenuItem onSelect={() => onInitGit(path)}>
-                          Run git init
-                        </DropdownMenuItem>
-                      ) : null}
-                      {onCloneInto ? (
-                        <DropdownMenuItem onSelect={() => onCloneInto(path)}>
-                          Clone into subfolder
-                        </DropdownMenuItem>
-                      ) : null}
-                      {canDeleteCurrentFolder ? (
-                        <DropdownMenuItem
-                          className="dropdown-danger"
-                          onSelect={() => onDeleteFolder?.(path)}
-                        >
-                          Delete folder
-                        </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-            </div>
+            {toolbarSlot ? createPortal(renderFolderToolbar(true), toolbarSlot) : renderFolderToolbar(false)}
 
             {showDirectorySkeleton ? (
               <div className="content-skeleton" aria-label="loading content" />
@@ -867,12 +845,7 @@ export default function ContentPanel({
               className="content-readme-panel"
               aria-label="folder readme"
             >
-              <div className="content-directory-header">
-                <div>
-                  <p className="content-directory-kicker">README</p>
-                  <h2 className="content-directory-heading">{directoryReadmePath}</h2>
-                </div>
-              </div>
+              <h2 className="content-readme-heading">{directoryReadmePath}</h2>
               {isDirectoryReadmeLoading ? (
                 <div className="content-skeleton" aria-label="loading content" />
               ) : directoryReadme?.type === 'markdown' ? (
@@ -1037,12 +1010,6 @@ export default function ContentPanel({
     selectedPathSyncState !== 'none'
       ? describeFileSyncState(selectedPathSyncState)
       : null
-  const fileFindSummary =
-    trimmedFileFindQuery.length === 0
-      ? 'Enter text to search within this file.'
-      : fileFindMatches.length === 0
-        ? `No matches for "${trimmedFileFindQuery}" in this file.`
-        : `${fileFindMatches.length} ${fileFindMatches.length === 1 ? 'match' : 'matches'} in this file.`
   const showMarkdownShareActions = mode === 'view' && data.type === 'markdown' && !showRaw
   const showSourceCopyAction = mode === 'view' && canSearchCurrentFile && !showMarkdownShareActions
   const activeContentPanelClass = [
@@ -1051,54 +1018,43 @@ export default function ContentPanel({
     mode === 'edit' ? 'content-panel-editing' : '',
   ].filter(Boolean).join(' ')
 
-  return (
-    <div {...panelProps(activeContentPanelClass)}>
-      <div className="content-active-context content-file-toolbar">
-        <div className="min-w-0">
-          <div className="content-active-heading-row">
-            <h2 className="content-directory-heading content-file-heading">{formatActivePathLabel(selectedPath, selectedPathLocalOnly, isGitRepo)}</h2>
-            {showSelectedLocalOnly ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
-            {selectedPathSyncBadge ? <MetaTag label={selectedPathSyncBadge.label} icon={selectedPathSyncBadge.icon} tone={selectedPathSyncBadge.tone} compact /> : null}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {mode === 'view' ? (
-            <>
+  // The file's actions sit in the tab row (toolbarSlot) instead of a row of their own, so the
+  // content starts right below the tabs.
+  const fileToolbar = (
+    <div className="file-toolbar">
+      {showSelectedLocalOnly ? <MetaTag label="local" icon="local-only" tone="neutral" compact /> : null}
+      {selectedPathSyncBadge ? <MetaTag label={selectedPathSyncBadge.label} icon={selectedPathSyncBadge.icon} tone={selectedPathSyncBadge.tone} compact /> : null}
+      {mode === 'view' ? (
+        <>
             {canReadAloud ? (
-              <Button
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
+                className="tab-strip-tool"
                 onClick={() => {
                   if (readAloudActive) setReadAloud(null)
                   else startReadAloud()
                 }}
                 aria-pressed={readAloudActive}
+                aria-label={readAloudActive ? 'Stop reading' : 'Read aloud'}
                 title={readAloudActive ? `Stop reading (${READ_ALOUD_SHORTCUT_LABEL})` : `Read aloud (${READ_ALOUD_SHORTCUT_LABEL})`}
               >
                 <SpeakerIcon />
-                {readAloudActive ? 'Stop reading' : 'Read aloud'}
-              </Button>
+              </button>
             ) : null}
-            {canSearchCurrentFile ? (
-              <Button
+            {canFind ? (
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
+                className="tab-strip-tool"
                 onClick={() => {
-                  const next = !fileFindOpen
-                  setFileFindOpen(next)
-                  if (!next) {
-                    setFileFindQuery('')
-                    setFileFindCaseSensitive(false)
-                    setActiveFileFindIndex(0)
-                  }
+                  if (fileFindOpen) setFileFindOpen(false)
+                  else openFind()
                 }}
                 aria-pressed={fileFindOpen}
+                aria-label="Find in file"
+                title="Find in file (Ctrl+F or Cmd+F)"
               >
                 <FindIcon />
-                Find in file
-              </Button>
+              </button>
             ) : null}
             {showMarkdownShareActions ? (
               <Suspense fallback={loadingFallback}>
@@ -1113,14 +1069,14 @@ export default function ContentPanel({
               </Suspense>
             ) : null}
             {showSourceCopyAction ? (
-              <CopyButton getText={() => data.content} className="copy-button copy-button-labeled" label="Copy" visibleLabel />
+              <CopyButton getText={() => data.content} className="tab-strip-tool" label="Copy" />
             ) : null}
             {hasFileActions ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="panel-icon-button content-actions-trigger"
+                    className="tab-strip-tool content-actions-trigger"
                     aria-label={`File actions for ${selectedFileName || selectedPath}`}
                   >
                     <KebabIcon />
@@ -1179,126 +1135,33 @@ export default function ContentPanel({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
-            </>
-          ) : null}
-        </div>
-      </div>
+        </>
+      ) : null}
+    </div>
+  )
 
-      {mode === 'view' && fileFindOpen ? (
-        <section
-          className="mb-4 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] p-3"
-          aria-label="find in current file"
-        >
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-2">
-              <label className="block text-sm font-medium text-[var(--foreground)]" htmlFor="content-file-find">
-                Find in this file
-              </label>
-              <input
-                id="content-file-find"
-                type="search"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none ring-offset-2 ring-offset-[var(--background)] placeholder:text-[var(--muted-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                placeholder="Search the current file"
-                value={fileFindQuery}
-                ref={fileFindInputRef}
-                onChange={(event) => setFileFindQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    cycleFileFindMatch(1)
-                  }
-                  if (event.key === 'Escape') {
-                    setFileFindOpen(false)
-                    setFileFindQuery('')
-                    setFileFindCaseSensitive(false)
-                    setActiveFileFindIndex(0)
-                  }
-                }}
-                aria-label="find in file query"
-                autoFocus
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)]">
-                <input
-                  type="checkbox"
-                  checked={fileFindCaseSensitive}
-                  onChange={(event) => setFileFindCaseSensitive(event.target.checked)}
-                />
-                <span>Case sensitive</span>
-              </label>
-              <Button type="button" variant="secondary" size="sm" disabled={fileFindMatches.length === 0} onClick={() => cycleFileFindMatch(-1)}>
-                Previous
-              </Button>
-              <Button type="button" variant="secondary" size="sm" disabled={fileFindMatches.length === 0} onClick={() => cycleFileFindMatch(1)}>
-                Next
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Close find in file"
-                onClick={() => {
-                  setFileFindOpen(false)
-                  setFileFindQuery('')
-                  setFileFindCaseSensitive(false)
-                  setActiveFileFindIndex(0)
-                }}
-              >
-                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                  <path d="M4 4L12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M12 4L4 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-              </Button>
-            </div>
-          </div>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">{fileFindSummary}</p>
-          {activeFileFindMatch ? (
-            <p className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]">
-              Match {activeFileFindIndex + 1} of {fileFindMatches.length}: line {activeFileFindMatch.line}, column {activeFileFindMatch.column}
-            </p>
-          ) : null}
-          {trimmedFileFindQuery.length > 0 && fileFindMatches.length > 0 ? (
-            <div className="mt-3 max-h-56 overflow-auto rounded-md border border-[var(--border)] bg-[var(--background)]">
-              <ul className="divide-y divide-[var(--border)]" aria-label="find in file matches">
-                {visibleFileFindMatches.map((match, index) => {
-                  const isActive = index === activeFileFindIndex
-                  return (
-                    <li key={match.id}>
-                      <button
-                        type="button"
-                        className={`flex w-full items-start justify-between gap-3 px-3 py-2 text-left text-sm ${
-                          isActive ? 'bg-[var(--muted)] text-[var(--foreground)]' : 'text-[var(--foreground)] hover:bg-[var(--muted)]'
-                        }`}
-                        onClick={() => setActiveFileFindIndex(index)}
-                        aria-pressed={isActive}
-                      >
-                        <span className="min-w-0 flex-1 break-words">
-                          {match.before}
-                          <mark className="rounded bg-[var(--warning-soft)] px-0.5 text-[var(--foreground)]">
-                            {match.match}
-                          </mark>
-                          {match.after}
-                        </span>
-                        <span className="shrink-0 text-xs text-[var(--muted-foreground)]">
-                          Ln {match.line}, Col {match.column}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-              {fileFindMatches.length > visibleFileFindMatches.length ? (
-                <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                  Showing the first {visibleFileFindMatches.length} matches of {fileFindMatches.length}.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </section>
+  return (
+    <div {...panelProps(activeContentPanelClass)}>
+      {toolbarSlot ? createPortal(fileToolbar, toolbarSlot) : <div className="content-active-context content-file-toolbar">{fileToolbar}</div>}
+
+      {mode === 'view' && fileFindOpen && canFind ? (
+        <FindBar
+          getRoot={getFindRoot}
+          container={findContainer}
+          query={fileFindQuery}
+          caseSensitive={fileFindCaseSensitive}
+          contentKey={`${selectedPath}\n${effectiveShowRaw}\n${data.revisionToken ?? ''}`}
+          focusToken={findFocusToken}
+          onQueryChange={setFileFindQuery}
+          onCaseSensitiveChange={setFileFindCaseSensitive}
+          onClose={() => {
+            setFileFindOpen(false)
+            panelRootRef.current?.focus()
+          }}
+        />
       ) : null}
 
-      <div className="content-panel-selection-root">
+      <div ref={setFindContainer} className="content-panel-selection-root">
         {mode === 'edit' ? (
           <div ref={setSelectionRoot}>
             <InlineFileEditor
@@ -1347,8 +1210,6 @@ export default function ContentPanel({
                 showRaw={effectiveShowRaw}
                 jsonRoot={!effectiveShowRaw && jsonParseResult?.ok ? jsonParseResult.root : null}
                 jsonError={jsonParseResult && !jsonParseResult.ok ? jsonParseResult.message : null}
-                findQuery={fileFindOpen ? fileFindQuery : ''}
-                findCaseSensitive={fileFindCaseSensitive}
                 onNavigate={onNavigate}
                 setSelectionRoot={setSelectionRoot}
               />
