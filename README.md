@@ -67,7 +67,9 @@ GitLocal starts a local server, opens your default browser, and prints the local
 gitlocal listening on http://127.0.0.1:4417
 ```
 
-GitLocal uses port 4417 when it is free, so the browser keeps your theme and recent files between runs; set `GITLOCAL_PORT` to choose another port. When the port is taken (for example by a second GitLocal), it picks any free one.
+GitLocal uses port 4417 when it is free, so the browser keeps your theme and view options between runs; set `GITLOCAL_PORT` to choose another port. When the port is taken (for example by a second GitLocal), it picks any free one.
+
+On macOS, GitLocal uses the git on your `PATH` or from Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), and Apple's `/usr/bin/git` only when the command line developer tools are installed, so it never triggers the "install developer tools" dialog. Set `GITLOCAL_GIT` to use a specific git binary.
 
 Keep that terminal window open while you use GitLocal. Press **Ctrl+C** when you want to stop it.
 
