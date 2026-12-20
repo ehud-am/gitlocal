@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildPtyEnv, createSessionManager, defaultShellLaunch } from '../../../src/terminal/session-manager.js'
+import { buildPtyEnv, createSessionManager, defaultShellLaunch, PtyLoadError, PTY_LOAD_FAILURE_MESSAGE } from '../../../src/terminal/session-manager.js'
 
 const SH = { shell: '/bin/sh', args: ['-l'] }
 import type { PtyLike, PtyFactory } from '../../../src/terminal/session-manager.js'
@@ -250,6 +250,22 @@ describe('session-manager', () => {
       message: 'Failed to start a terminal session on this platform.',
     })
     expect(manager.listSessions()).toEqual([])
+  })
+
+  it('tells the user how to allow node-pty when its native binding cannot load', async () => {
+    const factory: PtyFactory = vi.fn(async () => {
+      throw new PtyLoadError(new Error('Cannot find module pty.node'))
+    })
+    const manager = createSessionManager(factory, SH)
+    const result = await manager.createSession({ cwd: '/tmp' })
+    expect(result).toEqual({ ok: false, error: 'pty_unavailable', message: PTY_LOAD_FAILURE_MESSAGE })
+    expect(PTY_LOAD_FAILURE_MESSAGE).toContain('--allow-scripts=node-pty')
+    expect(manager.listSessions()).toEqual([])
+  })
+
+  it('describes a non-Error load failure', () => {
+    expect(new PtyLoadError('missing').message).toBe('node-pty could not be loaded: missing')
+    expect(new PtyLoadError(new Error('gone')).message).toBe('node-pty could not be loaded: gone')
   })
 
   it('returns pty_unavailable without spawning when the platform is unsupported', async () => {

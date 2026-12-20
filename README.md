@@ -55,6 +55,8 @@ Choose the npm package for any OS, or the native macOS app if you'd rather skip 
 npm install -g gitlocal
 ```
 
+npm 11.16 and later list `node-pty` (the integrated terminal's native module) under "install scripts not yet covered by allowScripts". On macOS and Windows the terminal works without that script, so the warning can be ignored. On Linux, node-pty has no prebuilt binary and its script compiles one (needs `make`, a C++ compiler and Python), so install with `npm install -g gitlocal --allow-scripts=node-pty`, or the terminal panel won't open.
+
 Open a folder or repository:
 
 ```bash
