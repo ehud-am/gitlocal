@@ -50,10 +50,6 @@ vi.mock('./components/AppDialogs', () => ({
   GitIdentityDialog: () => null,
 }))
 
-vi.mock('./components/Picker/PickerPage', () => ({
-  default: () => <div data-testid="picker-page" />,
-}))
-
 vi.mock('./components/ui/switch', () => ({
   Switch: () => <button type="button">theme</button>,
 }))

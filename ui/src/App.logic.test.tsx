@@ -125,10 +125,6 @@ vi.mock('./components/Search/SearchPanel', () => ({
   ),
 }))
 
-vi.mock('./components/Picker/PickerPage', () => ({
-  default: () => <div>picker page</div>,
-}))
-
 vi.mock('./services/api', () => ({
   api: {
     getInfo: vi.fn(),
@@ -146,13 +142,11 @@ vi.mock('./services/api', () => ({
     updateFile: vi.fn(),
     deleteFile: vi.fn(),
     getSearchResults: vi.fn(),
-    getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
-    createChildFolder: vi.fn(),
     initFolderRepository: vi.fn(),
     cloneRepositoryIntoFolder: vi.fn(),
   },
@@ -433,7 +427,7 @@ describe('App logic', () => {
 
     vi.mocked(api.getInfo).mockResolvedValueOnce(buildInfo({ pickerMode: true, isGitRepo: false, path: '/tmp' }))
     const pickerRender = renderApp()
-    expect(await screen.findByText('picker page')).toBeInTheDocument()
+    await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp'))
     pickerRender.unmount()
   })
 

@@ -1703,26 +1703,6 @@ function validateChildFolderName(name: string): string {
   return trimmed
 }
 
-export function createChildFolder(parentPath: string, name: string): string {
-  const normalizedName = validateChildFolderName(name)
-  if (!existsSync(parentPath) || !statSync(parentPath).isDirectory()) {
-    throw new Error('The selected parent folder is not available.')
-  }
-
-  const createdPath = resolve(parentPath, normalizedName)
-  /* v8 ignore next -- validateChildFolderName prevents separators, so this is purely defensive */
-  if (dirname(createdPath) !== resolve(parentPath)) {
-    throw new Error('The new folder must stay inside the selected parent.')
-  }
-
-  if (existsSync(createdPath)) {
-    throw new Error('A file or folder with that name already exists.')
-  }
-
-  mkdirSync(createdPath, { recursive: false })
-  return createdPath
-}
-
 export function initializeGitRepository(path: string): string {
   if (!existsSync(path) || !statSync(path).isDirectory()) {
     throw new Error('The selected folder is not available.')

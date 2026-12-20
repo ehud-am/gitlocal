@@ -15,7 +15,6 @@ import {
   cloneRepositoryInto,
   commitWorkingTreeChanges,
   convertGitRemoteToWebUrl,
-  createChildFolder,
   classifyLocalPath,
   resolveDirectOpenTarget,
   resolveDirectoryOpenTarget,
@@ -2041,17 +2040,14 @@ describe('working tree helpers', () => {
     }
   })
 
-  it.skipIf(permissionsIgnored)('creates child folders, initializes git repositories, and clones into subfolders', () => {
+  it.skipIf(permissionsIgnored)('initializes git repositories and clones into subfolders', () => {
     const workspace = mkdtempSync(join(tmpdir(), 'gitlocal-setup-'))
     const source = makeGitRepo()
     const readOnlyDir = mkdtempSync(join(tmpdir(), 'gitlocal-readonly-'))
 
     try {
-      const created = createChildFolder(workspace, 'child')
-      expect(created).toBe(join(workspace, 'child'))
-      expect(() => createChildFolder(workspace, 'child')).toThrow(/already exists/i)
-      expect(() => createChildFolder(workspace, '../escape')).toThrow(/path separators/i)
-      expect(() => createChildFolder(join(workspace, 'missing-parent'), 'child')).toThrow(/not available/i)
+      const created = join(workspace, 'child')
+      mkdirSync(created)
 
       expect(initializeGitRepository(created)).toBe(created)
       expect(validateRepo(created)).toBe(true)

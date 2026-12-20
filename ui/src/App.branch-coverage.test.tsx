@@ -145,10 +145,6 @@ vi.mock('./components/Search/SearchPanel', () => ({
   ),
 }))
 
-vi.mock('./components/Picker/PickerPage', () => ({
-  default: () => <div>picker page</div>,
-}))
-
 vi.mock('./components/AppDialogs', () => ({
   GitIdentityDialog: (props: {
     open: boolean
@@ -225,13 +221,11 @@ vi.mock('./services/api', () => ({
     deleteFolder: vi.fn(),
     getSearchResults: vi.fn(),
     getChangedFiles: vi.fn(),
-    getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
-    createChildFolder: vi.fn(),
     initFolderRepository: vi.fn(),
     cloneRepositoryIntoFolder: vi.fn(),
   },

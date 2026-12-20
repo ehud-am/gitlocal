@@ -3,7 +3,6 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { api } from './services/api'
 import ContentPanel from './components/ContentPanel/ContentPanel'
 import FileTree from './components/FileTree/FileTree'
-import PickerPage from './components/Picker/PickerPage'
 import BranchSwitchDialog from './components/RepoContext/BranchSwitchDialog'
 import RepoContextHeader from './components/RepoContext/RepoContextHeader'
 import SearchPanel from './components/Search/SearchPanel'
@@ -367,6 +366,15 @@ export default function App() {
     setCurrentBranch(fallbackBranch)
     setStatusMessage('GitLocal reset the saved branch because it is not available in this repository.')
   }, [branches, currentBranch, info])
+
+  // The server has no folder open (it only names a place to start): open that place as a
+  // normal folder, so there is a single folder view.
+  const pickerOpenRequestedRef = useRef(false)
+  useEffect(() => {
+    if (!info?.pickerMode || !info.path || pickerOpenRequestedRef.current) return
+    pickerOpenRequestedRef.current = true
+    void openAbsoluteLocationRef.current(info.path)
+  }, [info])
 
   useEffect(() => {
     if (!info || info.pickerMode || !info.path) return
@@ -1507,12 +1515,6 @@ export default function App() {
   }
 
   const darkMode = theme === 'dark'
-
-  if (info?.pickerMode) {
-    return (
-      <PickerPage darkMode={darkMode} onToggleTheme={(checked) => setTheme(checked ? 'dark' : 'light')} />
-    )
-  }
 
   const startupOpenTargetPending = !startupOpenTargetFetched
   const startupOpenTargetBlocksSavedSelection = Boolean(startupOpenTargetResponse?.target && startupOpenTargetResponse.target.status !== 'accepted')

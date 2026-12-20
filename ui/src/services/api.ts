@@ -16,8 +16,6 @@ import type {
   ManualFileMutationRequest,
   ManualFileOperationResult,
   FolderCloneRepositoryRequest,
-  FolderCreateChildRequest,
-  FolderBrowseResponse,
   FolderInitRepositoryRequest,
   LocalActionResponse,
   RepoInfo,
@@ -216,20 +214,11 @@ export const api = {
     return request(`/api/sync${buildQuery(params)}`)
   },
 
-  getFolderBrowse: (path?: string): Promise<FolderBrowseResponse> => {
-    const params = new URLSearchParams()
-    if (path) params.set('path', path)
-    return request(`/api/folder/browse${buildQuery(params)}`)
-  },
-
   completePath: (input: string): Promise<PathCompletionResponse> =>
     request<PathCompletionResponse>(`/api/path/complete${buildQuery(new URLSearchParams({ input }))}`),
 
   openRepository: (path: string): Promise<LocalActionResponse> =>
     mutate('/api/repo/open', 'POST', { path }),
-
-  createChildFolder: (payload: FolderCreateChildRequest): Promise<LocalActionResponse> =>
-    mutate('/api/folder/create-child', 'POST', payload, { throwOnError: false }),
 
   initFolderRepository: (payload: FolderInitRepositoryRequest): Promise<LocalActionResponse> =>
     mutate('/api/folder/init-repository', 'POST', payload, { throwOnError: false }),

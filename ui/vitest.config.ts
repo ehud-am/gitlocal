@@ -40,7 +40,6 @@ export default defineConfig({
         'src/components/ContentPanel/preview-shared/*.{ts,tsx}',
         'src/components/RepoContext/**/*.tsx',
         'src/components/Search/**/*.tsx',
-        'src/components/Picker/**/*.tsx',
         'src/components/ui/button.tsx',
         'src/components/ui/dialog.tsx',
         'src/components/ui/meta-tag.tsx',

@@ -312,43 +312,6 @@ export interface RepoLocationResponse {
   atFilesystemRoot: boolean
 }
 
-export interface FolderBrowseEntry {
-  name: string
-  path: string
-  type: 'file' | 'dir'
-  isGitRepo: boolean
-  gitState?: LocalGitState
-  openMode?: LocalOpenMode
-  repositoryRootPath?: string
-}
-
-interface FolderBrowseRoot {
-  name: string
-  path: string
-}
-
-export interface FolderBrowseResponse {
-  currentPath: string
-  parentPath: string | null
-  homePath: string
-  roots: FolderBrowseRoot[]
-  entries: FolderBrowseEntry[]
-  error: string
-  isGitRepo?: boolean
-  gitState?: LocalGitState
-  openMode?: LocalOpenMode
-  repositoryRootPath?: string
-  canOpen?: boolean
-  canCreateChild?: boolean
-  canInitGit?: boolean
-  canCloneIntoChild?: boolean
-}
-
-export interface FolderCreateChildRequest {
-  parentPath: string
-  name: string
-}
-
 export interface FolderInitRepositoryRequest {
   path: string
 }

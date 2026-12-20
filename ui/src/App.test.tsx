@@ -39,13 +39,11 @@ vi.mock('./services/api', () => ({
     getSearchResults: vi.fn(),
     getChangedFiles: vi.fn(),
     getRepoSummary: vi.fn(),
-    getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
-    createChildFolder: vi.fn(),
     initFolderRepository: vi.fn(),
     cloneRepositoryIntoFolder: vi.fn(),
   },
@@ -323,19 +321,6 @@ describe('App', () => {
       message: 'Branch switching is not configured for this test.',
     })
     vi.mocked(api.showParentFolder).mockResolvedValue({ ok: true, error: '' })
-    vi.mocked(api.getFolderBrowse).mockResolvedValue({
-      currentPath: '/tmp',
-      parentPath: '/',
-      homePath: '/tmp',
-      roots: [{ name: '/', path: '/' }],
-      entries: [],
-      error: '',
-      isGitRepo: false,
-      canOpen: true,
-      canCreateChild: true,
-      canInitGit: true,
-      canCloneIntoChild: true,
-    })
     vi.mocked(api.openRepository).mockResolvedValue({ ok: true, error: '' })
     vi.mocked(api.completePath).mockResolvedValue({ suggestions: [] })
     vi.mocked(api.updateGitIdentity).mockResolvedValue({
@@ -1752,7 +1737,7 @@ describe('App', () => {
     expect(await screen.findByText(/root readme/i)).toBeInTheDocument()
   }, 15000)
 
-  it('opens the picker page in picker mode', async () => {
+  it('opens the starting place as a normal folder when the server has no folder open', async () => {
     vi.mocked(api.getInfo).mockResolvedValueOnce({
       name: '',
       path: '/tmp',
@@ -1767,31 +1752,8 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByText(/choose what gitlocal should open/i)).toBeInTheDocument()
-  })
-
-  it('toggles the theme from the picker page header', async () => {
-    vi.mocked(api.getInfo).mockResolvedValueOnce({
-      name: '',
-      path: '/tmp',
-      currentBranch: '',
-      isGitRepo: false,
-      pickerMode: true,
-      version: APP_VERSION.version,
-      hasCommits: false,
-      rootEntryCount: 0,
-      gitContext: null,
-    })
-
-    renderWithClient()
-
-    const toggle = await screen.findByRole('switch', { name: /toggle dark theme/i })
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(setItem).toHaveBeenCalledWith('gitlocal-theme', 'dark')
-    })
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp'))
+    expect(api.openRepository).toHaveBeenCalledTimes(1)
   })
 
   it('shows a failure screen with a retry action instead of the app shell when the bootstrap info fetch fails', async () => {
@@ -1818,36 +1780,6 @@ describe('App', () => {
 
     expect(await screen.findByText(/couldn't load this workspace/i)).toBeInTheDocument()
     expect(screen.getByText(/something went wrong while checking the current launch context/i)).toBeInTheDocument()
-  })
-
-  it('does not surface a startup-folder fallback banner while the app is in picker mode', async () => {
-    vi.mocked(api.getInfo).mockResolvedValueOnce({
-      name: '',
-      path: '/tmp',
-      currentBranch: '',
-      isGitRepo: false,
-      pickerMode: true,
-      version: APP_VERSION.version,
-      hasCommits: false,
-      rootEntryCount: 0,
-      gitContext: null,
-    })
-    vi.mocked(api.getStartupFolder).mockResolvedValue({
-      path: '/tmp/Documents',
-      source: 'os-default',
-      exists: true,
-      readable: true,
-      lastUsedPath: '/tmp/gone',
-      fallbackReason: 'Last used folder no longer exists.',
-    })
-
-    renderWithClient()
-
-    expect(await screen.findByText(/choose what gitlocal should open/i)).toBeInTheDocument()
-    // PickerPage.tsx legitimately shows this via its own startupMessage mechanism (US2) — what
-    // this guards against is App.tsx's separate status-banner effect *also* redundantly setting
-    // it, since App.tsx's main shell (where that banner lives) never renders in picker mode.
-    expect(document.querySelector('.status-banner')).not.toBeInTheDocument()
   })
 
   it('shows why the startup folder fell back to a default when the remembered folder is unavailable (US2)', async () => {
