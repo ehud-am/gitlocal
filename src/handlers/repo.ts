@@ -16,7 +16,6 @@ import {
   getGitContext,
   getInfo,
   findReadme,
-  findKeyDocuments,
   resolveDirectOpenTarget,
   resolveDirectoryOpenTarget,
   resolveRepoPath,
@@ -41,7 +40,6 @@ import type {
   DefaultReaderPreferenceUpdateRequest,
   GitIdentityUpdateRequest,
   LocalActionResponse,
-  NavigationHintsResponse,
   RepoLocationResponse,
   RepoSummaryResponse,
   RepositoryOpenRequest,
@@ -82,8 +80,8 @@ let unreadableRepoPathStreak = { path: '', count: 0 }
 // needs to happen once, instead of at each call site that discovers its path is unusable.
 function fallBackToOsDefault(reason: string): string {
   const fallback = resolveOsDefaultLocation()
-  setRepoPath('')
-  setPickerPath(fallback.path)
+  setRepoPath(fallback.path)
+  setPickerPath('')
   const previous = getStartupFolderResolution()
   setStartupFolderResolution(buildSafeFallbackResolution(fallback, reason, { lastUsedPath: previous.lastUsedPath }))
   return fallback.path
@@ -126,17 +124,10 @@ export async function infoHandler(c: Context<{ Variables: Variables }>): Promise
     return c.json(pickerModeResponse(pickerPath))
   }
 
-  const recoveredPickerPath = recoverIfRepoPathUnavailable(repoPath)
-  if (recoveredPickerPath) {
-    // The explanation lives in the startup-folder resolution snapshot (set just above, inside
-    // recoverIfRepoPathUnavailable) rather than an inline field here — the picker page already
-    // reads that same snapshot via GET /api/startup-folder for every other fallback path in
-    // this feature, and duplicating the message onto this response too had no reader.
-    return c.json(pickerModeResponse(recoveredPickerPath))
-  }
-
-  const info = getInfo(repoPath)
-  return c.json(info)
+  // A folder that disappeared falls back to the OS default location, shown as a normal folder;
+  // the reason is in the startup-folder resolution (GET /api/startup-folder).
+  const recoveredPath = recoverIfRepoPathUnavailable(repoPath)
+  return c.json(getInfo(recoveredPath || repoPath))
 }
 
 export async function startupFolderHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
@@ -432,12 +423,6 @@ export async function repositorySummaryHandler(c: Context<{ Variables: Variables
       localChangeCount: summary.localChangeCount,
       untrackedChangeCount: summary.untrackedChangeCount,
     },
-    keyDocuments: findKeyDocuments(repoPath),
-    recentItems: [],
-    visibility: {
-      generatedLocalMode: 'hide',
-      hiddenCount: 0,
-    },
   }
   return c.json(response)
 }
@@ -456,21 +441,6 @@ export async function repositoryChangesHandler(c: Context<{ Variables: Variables
     checkedAt: new Date().toISOString(),
     summary: summarizeChangedFiles(items),
     items,
-  }
-  return c.json(response)
-}
-
-export async function repositoryNavigationHintsHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const repoPath = c.get('repoPath')
-  if (!repoPath || !validateRepo(repoPath)) {
-    return c.json({ error: 'No repository loaded' }, 400)
-  }
-
-  const includeGeneratedLocal = c.req.query('includeGeneratedLocal') === 'true'
-  const response: NavigationHintsResponse = {
-    keyDocuments: findKeyDocuments(repoPath),
-    recentItems: [],
-    changedItems: buildChangedFileItems(repoPath, includeGeneratedLocal).slice(0, 10),
   }
   return c.json(response)
 }

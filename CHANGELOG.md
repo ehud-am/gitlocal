@@ -12,8 +12,11 @@
 - More room for content: the repository block, toolbar labels and footer were folded into one slim bar; branch, changes and search sit in it, details open on demand. The footer links moved to the View menu.
 - The terminal starts your login shell (`$SHELL -l`), so it loads the same PATH and tools as your regular terminal.
 - GitLocal uses port 4417 when it is free (`GITLOCAL_PORT` overrides), so the address and the browser's saved state stay the same between runs.
-- Status messages clear after 8 seconds. Recent items are kept per folder (up to 40).
-- Removed unused code: the commit, sync and commit-list API routes, the repository-boundary dialog, and three unused UI dependencies.
+- Search works in plain folders too (no branch or tracked-files options there).
+- View options (hidden files, Tracked/All/Local, collapsed sidebar) are remembered between launches.
+- When the folder to open is missing or unreadable, GitLocal opens your home folder in the normal folder view and says why, instead of showing a separate folder picker page.
+- Status messages clear after 8 seconds.
+- Removed: the repository dashboard (key documents, recent files, recently changed; the folder list, README and changes chip cover these), the folder picker page, and the commit, sync, commit-list, navigation-hints, folder-browse and create-child API routes, the repository-boundary dialog, and three unused UI dependencies.
 
 ## 0.20.1 - Unreleased
 

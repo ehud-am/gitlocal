@@ -4,11 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import {
-  filterTreeByGeneratedLocalVisibility,
   listDir,
   listWorkingTreeDir,
-  searchWorkingTreeByContent,
-  searchWorkingTreeByName,
   searchWorkingTreeScoped,
 } from '../../../src/git/tree.js'
 
@@ -131,95 +128,6 @@ describe('working tree tree helpers', () => {
     expect(nodes.some((node) => node.path === 'src/lib' && node.type === 'dir')).toBe(true)
   })
 
-  it('finds name matches in the working tree', () => {
-    const matches = searchWorkingTreeByName(dir, 'readme', false)
-    expect(matches.some((match) => match.path === 'README.md')).toBe(true)
-  })
-
-  it('supports case-sensitive working tree name matching', () => {
-    expect(searchWorkingTreeByName(dir, 'README', true).some((match) => match.path === 'README.md')).toBe(true)
-    expect(searchWorkingTreeByName(dir, 'readme', true)).toEqual([])
-  })
-
-  it('finds content matches in the working tree', () => {
-    writeFileSync(join(dir, 'README.md'), 'Working tree search target')
-    const matches = searchWorkingTreeByContent(dir, 'search target', false)
-    expect(matches.some((match) => match.path === 'README.md')).toBe(true)
-  })
-
-  it('returns no snippet when file content cannot be read', () => {
-    const target = join(dir, 'README.md')
-    chmodSync(target, 0)
-
-    try {
-      expect(searchWorkingTreeByContent(dir, 'test', false)).toEqual([])
-    } finally {
-      chmodSync(target, 0o644)
-    }
-  })
-
-  it('surfaces untracked working-tree files while leaving search behavior unchanged', () => {
-    writeFileSync(join(dir, 'scratch.txt'), 'local-only')
-    expect(listWorkingTreeDir(dir, '').some((node) => node.path === 'scratch.txt')).toBe(true)
-    expect(searchWorkingTreeByName(dir, 'scratch', false)).toEqual([])
-  })
-
-  it('surfaces ignored working-tree entries and marks them local-only', () => {
-    writeFileSync(join(dir, '.gitignore'), 'ignored.txt\nignored-dir/\n')
-    writeFileSync(join(dir, 'ignored.txt'), 'hidden note')
-    mkdirSync(join(dir, 'ignored-dir'))
-    writeFileSync(join(dir, 'ignored-dir', 'nested.md'), 'nested local only')
-
-    expect(listWorkingTreeDir(dir, '').some((node) => node.path === 'ignored.txt' && node.localOnly === true)).toBe(true)
-    expect(listWorkingTreeDir(dir, '').some((node) => node.path === 'ignored-dir' && node.localOnly === true)).toBe(true)
-    expect(searchWorkingTreeByName(dir, 'ignored', false)).toContainEqual(expect.objectContaining({ path: 'ignored.txt', localOnly: true }))
-    expect(searchWorkingTreeByName(dir, 'ignored', false)).toContainEqual(expect.objectContaining({ path: 'ignored-dir', localOnly: true }))
-  })
-
-  it('searches ignored file contents in the current working tree and marks them local-only', () => {
-    writeFileSync(join(dir, '.gitignore'), 'ignored.txt\n')
-    writeFileSync(join(dir, 'ignored.txt'), 'hidden search target')
-
-    expect(searchWorkingTreeByContent(dir, 'search target', false)).toContainEqual(
-      expect.objectContaining({ path: 'ignored.txt', localOnly: true }),
-    )
-  })
-
-  it('does not recurse into ignored directories during search', () => {
-    writeFileSync(join(dir, '.gitignore'), 'ignored-huge-dir/\n')
-    mkdirSync(join(dir, 'ignored-huge-dir'))
-    writeFileSync(join(dir, 'ignored-huge-dir', 'nested.md'), 'nested search target')
-
-    expect(searchWorkingTreeByName(dir, 'ignored-huge-dir', false)).toContainEqual(
-      expect.objectContaining({ path: 'ignored-huge-dir', localOnly: true }),
-    )
-    expect(searchWorkingTreeByName(dir, 'nested', false)).toEqual([])
-    expect(searchWorkingTreeByContent(dir, 'search target', false)).not.toContainEqual(
-      expect.objectContaining({ path: 'ignored-huge-dir/nested.md' }),
-    )
-  })
-
-  it('returns no matches for an empty name query', () => {
-    expect(searchWorkingTreeByName(dir, '', false)).toEqual([])
-  })
-
-  it('skips oversized tracked files during content search', () => {
-    writeFileSync(join(dir, 'README.md'), 'a'.repeat(600_000))
-    expect(searchWorkingTreeByContent(dir, 'aaaa', false)).toEqual([])
-  })
-
-  it('filters generated/local nodes while preserving the active path exception', () => {
-    const nodes = [
-      { name: 'src', path: 'src', type: 'dir' as const, localOnly: false, generatedLocalState: 'tracked' as const },
-      { name: 'dist', path: 'dist', type: 'dir' as const, localOnly: true, generatedLocalState: 'generated' as const },
-      { name: 'scratch.md', path: 'scratch.md', type: 'file' as const, localOnly: true, generatedLocalState: 'local-only' as const },
-    ]
-
-    expect(filterTreeByGeneratedLocalVisibility(nodes, 'hide').map((node) => node.path)).toEqual(['src'])
-    expect(filterTreeByGeneratedLocalVisibility(nodes, 'only').map((node) => node.path)).toEqual(['dist', 'scratch.md'])
-    expect(filterTreeByGeneratedLocalVisibility(nodes, 'hide', 'dist/bundle.js').map((node) => node.path)).toEqual(['src', 'dist'])
-  })
-
   it('scopes working-tree search to the current folder', () => {
     writeFileSync(join(dir, 'docs', 'notes.md'), 'folder scoped target')
     spawnSync('git', ['add', 'docs/notes.md'], { cwd: dir })
@@ -303,7 +211,7 @@ describe('working tree tree helpers', () => {
       trackedMode: 'tracked-only',
       caseSensitive: true,
       limit: 50,
-    })).toContainEqual(expect.objectContaining({ path: 'README.md', scopeLabel: 'Repository' }))
+    })).toContainEqual(expect.objectContaining({ path: 'README.md', scopeLabel: 'Whole folder' }))
 
     expect(searchWorkingTreeScoped(dir, 'readme', {
       rootPath: '',

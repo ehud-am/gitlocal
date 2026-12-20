@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { spawnGit, isWorkingTreeBranch } from '../git/repo.js'
+import { spawnGit, isWorkingTreeBranch, validateRepo } from '../git/repo.js'
 import { searchWorkingTreeScoped } from '../git/tree.js'
 import type { SearchContentKind, SearchMode, SearchResponse, SearchResult, SearchScope, SearchTrackedMode } from '../types.js'
 
@@ -175,6 +175,8 @@ export async function searchHandler(c: Context<{ Variables: Variables }>): Promi
   const mode = normalizeMode(c.req.query('mode'))
   const caseSensitive = parseCaseSensitive(c.req.query('caseSensitive'))
   const scope = buildSearchScope(c, mode, caseSensitive)
+  // A plain folder has no tracked files, so every file counts as local.
+  if (!validateRepo(repoPath)) scope.trackedMode = 'include-generated-local'
 
   if (query.length < 3) {
     const empty: SearchResponse = {

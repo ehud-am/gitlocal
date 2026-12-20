@@ -3,7 +3,6 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { api } from './services/api'
 import ContentPanel from './components/ContentPanel/ContentPanel'
 import FileTree from './components/FileTree/FileTree'
-import PickerPage from './components/Picker/PickerPage'
 import BranchSwitchDialog from './components/RepoContext/BranchSwitchDialog'
 import RepoContextHeader from './components/RepoContext/RepoContextHeader'
 import SearchPanel from './components/Search/SearchPanel'
@@ -18,6 +17,8 @@ import {
   FolderDeleteDialog,
   GitIdentityDialog,
 } from './components/AppDialogs'
+import { useFolderDeleteDialog } from './hooks/useFolderDeleteDialog'
+import { useGitIdentityDialog } from './hooks/useGitIdentityDialog'
 import { Button } from './components/ui/button'
 import { BackIcon, ForwardIcon, GitHubIcon, GlobeIcon, GoToPathIcon, ParentFolderIcon, PanelToggleIcon, RefreshIcon, SpeakerIcon, TerminalIcon, ThemeIcon, ViewOptionsIcon } from './components/ui/icons'
 import {
@@ -44,10 +45,7 @@ import {
   currentHistoryIndex,
   pushViewerHistoryEntry,
   readDefaultReaderPromptPreference,
-  readRecentItems,
   readViewerState,
-  rememberRecentChangedItems,
-  rememberRecentItem,
   resetViewerState,
   writeDefaultReaderPromptPreference,
   writeViewerState,
@@ -59,11 +57,8 @@ import type {
   ChangedFilesResponse,
   DefaultReaderPreference,
   FileSyncState,
-  FolderOperationResult,
   GeneratedLocalVisibility,
-  GitUserIdentity,
   LocalActionResponse,
-  NavigationHintsResponse,
   NativeAppCommandEvent,
   NativeAppOutboundCommand,
   RepoInfo,
@@ -75,7 +70,6 @@ import type {
   SearchPresentation,
   SearchResult,
   SearchTrackedMode,
-  SshKeyCandidate,
   StartupOpenTarget,
   ViewerPathType,
   ViewerState,
@@ -231,21 +225,7 @@ export default function App() {
   const [branchSwitchCommitMessage, setBranchSwitchCommitMessage] = useState('')
   const [branchSwitchPending, setBranchSwitchPending] = useState(false)
   const [branchSwitchError, setBranchSwitchError] = useState('')
-  const [gitIdentityDialogOpen, setGitIdentityDialogOpen] = useState(false)
-  const [gitIdentityName, setGitIdentityName] = useState('')
-  const [gitIdentityEmail, setGitIdentityEmail] = useState('')
-  const [gitIdentitySshKeyPath, setGitIdentitySshKeyPath] = useState('')
-  const [gitIdentitySshKeys, setGitIdentitySshKeys] = useState<SshKeyCandidate[]>([])
-  const [gitIdentitySshKeysMessage, setGitIdentitySshKeysMessage] = useState('')
-  const [gitIdentitySshKeysPending, setGitIdentitySshKeysPending] = useState(false)
-  const [gitIdentityPending, setGitIdentityPending] = useState(false)
-  const [gitIdentityError, setGitIdentityError] = useState('')
-  const [folderDeletePreview, setFolderDeletePreview] = useState<FolderOperationResult | null>(null)
-  const [folderDeleteConfirmationName, setFolderDeleteConfirmationName] = useState('')
-  const [folderDeletePending, setFolderDeletePending] = useState(false)
-  const [folderDeleteError, setFolderDeleteError] = useState('')
   const [changedFiles, setChangedFiles] = useState<ChangedFilesResponse | null>(null)
-  const [recentItems, setRecentItems] = useState(() => readRecentItems())
   const [treeRefreshToken, setTreeRefreshToken] = useState(0)
   const [nativeFindToken, setNativeFindToken] = useState(0)
   const [nativeSelectAllToken, setNativeSelectAllToken] = useState(0)
@@ -268,7 +248,8 @@ export default function App() {
   const lastRevisionRef = useRef('')
   const nativeRefreshPendingRef = useRef(false)
   const startupOpenTargetAppliedRef = useRef('')
-  const startupFolderFallbackAppliedRef = useRef(false)
+  // The last fallback explanation shown; a folder that disappears mid-session brings a new one.
+  const shownFolderFallbackRef = useRef('')
   const terminalPanelRef = useRef<TerminalPanelHandle>(null)
   const { dockPosition, setDockPosition, effectiveDockPosition } = useTerminalPanelPreference()
 
@@ -283,8 +264,9 @@ export default function App() {
   })
 
   const { data: startupFolderResponse } = useQuery({
-    queryKey: ['startup-folder'],
+    queryKey: ['startup-folder', baseInfo?.path ?? ''],
     queryFn: api.getStartupFolder,
+    enabled: Boolean(baseInfo),
   })
 
   const { data: gitContext } = useQuery({
@@ -301,6 +283,8 @@ export default function App() {
       gitContext: gitContext ?? baseInfo.gitContext ?? null,
     }
   }, [baseInfo, gitContext])
+
+  const gitIdentity = useGitIdentityDialog(info, queryClient, setStatusMessage)
 
   const hasRepoMismatch = Boolean(info && !info.pickerMode && viewerRepoPath && info.path && viewerRepoPath !== info.path)
 
@@ -320,12 +304,6 @@ export default function App() {
   const { data: repoSummary } = useQuery<RepoSummaryResponse>({
     queryKey: ['repo-summary', currentBranch],
     queryFn: () => api.getRepoSummary(currentBranch),
-    enabled: !!info?.isGitRepo && !hasRepoMismatch,
-  })
-
-  const { data: navigationHints } = useQuery<NavigationHintsResponse>({
-    queryKey: ['navigation-hints', currentBranch, generatedLocalVisibility],
-    queryFn: () => api.getNavigationHints(currentBranch, true, generatedLocalVisibility !== 'hide'),
     enabled: !!info?.isGitRepo && !hasRepoMismatch,
   })
 
@@ -378,6 +356,15 @@ export default function App() {
     setCurrentBranch(fallbackBranch)
     setStatusMessage('GitLocal reset the saved branch because it is not available in this repository.')
   }, [branches, currentBranch, info])
+
+  // The server has no folder open (it only names a place to start): open that place as a
+  // normal folder, so there is a single folder view.
+  const pickerOpenRequestedRef = useRef(false)
+  useEffect(() => {
+    if (!info?.pickerMode || !info.path || pickerOpenRequestedRef.current) return
+    pickerOpenRequestedRef.current = true
+    void openAbsoluteLocationRef.current(info.path)
+  }, [info])
 
   useEffect(() => {
     if (!info || info.pickerMode || !info.path) return
@@ -675,15 +662,6 @@ export default function App() {
     setStatusMessage(target.message)
     setTreeRefreshToken((value) => value + 1)
     lastRevisionRef.current = ''
-    if (target.selectedPath) {
-      setRecentItems(rememberRecentItem({
-        root: target.rootPath,
-        path: target.selectedPath,
-        type: target.selectedPathType === 'dir' ? 'folder' : 'file',
-        label: target.selectedPath.split('/').pop() || target.selectedPath,
-        available: true,
-      }))
-    }
   }, [])
 
   const applyOpenFailure = useCallback((message: string, clearSelection: boolean): void => {
@@ -915,11 +893,10 @@ export default function App() {
   }, [applyAcceptedOpenTarget, applyOpenFailure, info, invalidateWorkspaceQueries, startupOpenTargetFetched, startupOpenTargetResponse])
 
   useEffect(() => {
-    if (startupFolderFallbackAppliedRef.current) return
     if (!info || info.pickerMode) return
     const fallbackReason = startupFolderResponse?.fallbackReason
-    if (!fallbackReason) return
-    startupFolderFallbackAppliedRef.current = true
+    if (!fallbackReason || fallbackReason === shownFolderFallbackRef.current) return
+    shownFolderFallbackRef.current = fallbackReason
     setStatusMessage(fallbackReason)
   }, [info, startupFolderResponse])
 
@@ -960,15 +937,6 @@ export default function App() {
     setSelectedPathLocalOnly(path ? localOnly : false)
     setStatusMessage('')
     setShowRaw(false)
-    if (path) {
-      setRecentItems(rememberRecentItem({
-        root: viewerRepoPathRef.current,
-        path,
-        type: type === 'file' ? 'file' : 'folder',
-        label: path.split('/').pop() || path,
-        available: true,
-      }))
-    }
   }
 
   // Paths inside the open root are browsed in place; anything else goes through the same
@@ -1050,14 +1018,6 @@ export default function App() {
     try {
       const response = await api.getChangedFiles(currentBranch, true)
       setChangedFiles(response)
-      setRecentItems(rememberRecentChangedItems(response.items.slice(0, 8).map((item) => ({
-        root: viewerRepoPathRef.current,
-        path: item.path,
-        type: item.type === 'folder' ? 'folder' : 'file',
-        label: item.name,
-        available: item.canOpen,
-        lastChangedAt: response.checkedAt,
-      }))))
     } catch {
       setStatusMessage('GitLocal could not load changed files.')
     }
@@ -1222,79 +1182,6 @@ export default function App() {
     setSearchQuery('')
   }
 
-  async function loadGitIdentitySupport(): Promise<void> {
-    setGitIdentitySshKeysPending(true)
-    setGitIdentitySshKeysMessage('')
-    try {
-      const keys = await api.getGitIdentitySshKeys()
-      setGitIdentitySshKeys(keys.keys)
-      setGitIdentitySshKeysMessage(keys.message)
-    } catch (error) {
-      setGitIdentitySshKeys([])
-      setGitIdentitySshKeysMessage(getErrorMessage(error, 'Could not load SSH key options.'))
-    } finally {
-      setGitIdentitySshKeysPending(false)
-    }
-  }
-
-  function openGitIdentityDialog(): void {
-    const gitUser = info?.gitContext?.user
-    setGitIdentityName(gitUser?.name ?? '')
-    setGitIdentityEmail(gitUser?.email ?? '')
-    setGitIdentitySshKeyPath(gitUser?.sshKeyPath ?? '')
-    setGitIdentityError('')
-    setGitIdentityDialogOpen(true)
-    void loadGitIdentitySupport()
-  }
-
-  function closeGitIdentityDialog(): void {
-    if (gitIdentityPending) return
-    setGitIdentityDialogOpen(false)
-    setGitIdentityError('')
-  }
-
-  async function saveGitIdentity(): Promise<void> {
-    const name = gitIdentityName.trim()
-    const email = gitIdentityEmail.trim()
-    const sshKeyPath = gitIdentitySshKeyPath.trim()
-
-    if ((name && !email) || (!name && email)) {
-      setGitIdentityError('Git name and email must both be set or both be cleared.')
-      return
-    }
-
-    setGitIdentityPending(true)
-    setGitIdentityError('')
-
-    try {
-      if (sshKeyPath) {
-        await api.validateGitIdentitySshKey(sshKeyPath)
-      }
-      const result = await api.updateGitIdentity({ name, email, sshKeyPath })
-      queryClient.setQueryData<RepoInfo>(['info'], (previous) =>
-        previous
-          ? {
-              ...previous,
-              gitContext: {
-                user: result.user as GitUserIdentity | null,
-                remote: previous.gitContext?.remote ?? null,
-              },
-            }
-          : previous,
-      )
-      queryClient.setQueryData(['git-context'], {
-        user: result.user as GitUserIdentity | null,
-        remote: info?.gitContext?.remote ?? null,
-      })
-      setGitIdentityDialogOpen(false)
-      setStatusMessage(result.message)
-    } catch (error) {
-      setGitIdentityError(getErrorMessage(error, 'Could not update the repository-local Git identity.'))
-    } finally {
-      setGitIdentityPending(false)
-    }
-  }
-
   const canMutateFiles = Boolean(
     info
     && !hasRepoMismatch
@@ -1325,58 +1212,17 @@ export default function App() {
     await queryClient.invalidateQueries({ queryKey: ['sync'] })
   }
 
-  async function openFolderDeleteDialog(path: string): Promise<void> {
-    if (!confirmDiscardChanges()) return
-    setFolderDeletePending(true)
-    setFolderDeleteError('')
-    setFolderDeleteConfirmationName('')
-    try {
-      const preview = await api.getFolderDeletePreview(path)
-      setFolderDeletePreview(preview)
-    } catch (error) {
-      setStatusMessage(getErrorMessage(error, 'Could not inspect the folder before deletion.'))
-    } finally {
-      setFolderDeletePending(false)
-    }
-  }
-
-  function closeFolderDeleteDialog(): void {
-    if (folderDeletePending) return
-    setFolderDeletePreview(null)
-    setFolderDeleteConfirmationName('')
-    setFolderDeleteError('')
-  }
-
-  async function submitFolderDelete(): Promise<void> {
-    if (!folderDeletePreview) return
-    setFolderDeletePending(true)
-    setFolderDeleteError('')
-    try {
-      const result = await api.deleteFolder({
-        path: folderDeletePreview.path,
-        confirmationName: folderDeleteConfirmationName,
-        previewFileCount: folderDeletePreview.fileCount ?? 0,
-        previewFolderCount: folderDeletePreview.folderCount ?? 0,
-        previewImpactToken: folderDeletePreview.impactToken ?? '',
-      })
-      const deletedFolderPath = folderDeletePreview.path
-      setFileTabs((tabs) => closeTabsUnder(tabs, deletedFolderPath))
-      setFolderDeletePreview(null)
-      setFolderDeleteConfirmationName('')
-      setHasUnsavedChanges(false)
-      setSelectedPath(result.parentPath)
-      setSelectedPathType(result.parentPath ? 'dir' : 'none')
-      setSelectedPathLocalOnly(false)
-      setShowRaw(false)
-      setStatusMessage(result.message)
-      setTreeRefreshToken((value) => value + 1)
-      await invalidateQueryKeys(queryClient, ['tree', 'file', 'readme', 'directory-readme', 'sync'])
-    } catch (error) {
-      setFolderDeleteError(getErrorMessage(error, 'Could not delete the folder.'))
-    } finally {
-      setFolderDeletePending(false)
-    }
-  }
+  const folderDelete = useFolderDeleteDialog(setStatusMessage, async (deletedFolderPath, result) => {
+    setFileTabs((tabs) => closeTabsUnder(tabs, deletedFolderPath))
+    setHasUnsavedChanges(false)
+    setSelectedPath(result.parentPath)
+    setSelectedPathType(result.parentPath ? 'dir' : 'none')
+    setSelectedPathLocalOnly(false)
+    setShowRaw(false)
+    setStatusMessage(result.message)
+    setTreeRefreshToken((value) => value + 1)
+    await invalidateQueryKeys(queryClient, ['tree', 'file', 'readme', 'directory-readme', 'sync'])
+  })
 
   function resetBranchSwitchDialog(): void {
     setBranchSwitchState(null)
@@ -1544,12 +1390,6 @@ export default function App() {
   }
 
   const darkMode = theme === 'dark'
-
-  if (info?.pickerMode) {
-    return (
-      <PickerPage darkMode={darkMode} onToggleTheme={(checked) => setTheme(checked ? 'dark' : 'light')} />
-    )
-  }
 
   const startupOpenTargetPending = !startupOpenTargetFetched
   const startupOpenTargetBlocksSavedSelection = Boolean(startupOpenTargetResponse?.target && startupOpenTargetResponse.target.status !== 'accepted')
@@ -1811,8 +1651,8 @@ export default function App() {
                 onBranchChange={(nextBranch) => {
                   void handleBranchChange(nextBranch)
                 }}
-                onEditGitIdentity={info?.isGitRepo ? openGitIdentityDialog : undefined}
-                onOpenSearch={info?.isGitRepo ? openSearch : undefined}
+                onEditGitIdentity={info?.isGitRepo ? gitIdentity.open : undefined}
+                onOpenSearch={openSearch}
                 onOpenChangedFiles={info?.isGitRepo ? () => { void openChangedFiles() } : undefined}
                 onCloseChangedFiles={() => setChangedFiles(null)}
                 onOpenChangedFile={handleOpenChangedFile}
@@ -1848,6 +1688,7 @@ export default function App() {
                     trackedMode={searchTrackedMode}
                     limit={searchLimit}
                     autoFocus
+                    isGitRepo={!!info?.isGitRepo}
                     onSearch={({ query, mode, caseSensitive, rootPath, contentKinds, trackedMode, limit }) => {
                       setSearchPresentation('expanded')
                       setSearchQuery(query)
@@ -1900,9 +1741,6 @@ export default function App() {
                     nativeSelectAllToken={nativeSelectAllToken}
                     branch={currentBranch}
                     isGitRepo={info?.isGitRepo}
-                    repoSummary={repoSummary}
-                    navigationHints={navigationHints}
-                    recentItems={recentItems.filter((item) => item.root === viewerRepoPath)}
                     generatedLocalVisibility={generatedLocalVisibility}
                     hideDotfiles={hideDotfiles}
                     onNavigate={handleSelectFile}
@@ -1916,7 +1754,9 @@ export default function App() {
                     onDirtyChange={setHasUnsavedChanges}
                     onMutationComplete={(event) => { void handleMutationComplete(event) }}
                     onCreateFolderComplete={(event) => { void handleMutationComplete(event) }}
-                    onDeleteFolder={(path) => { void openFolderDeleteDialog(path) }}
+                    onDeleteFolder={(path) => {
+                      if (confirmDiscardChanges()) void folderDelete.open(path)
+                    }}
                     onInitGit={(path) => { void handleInitGitHere(path) }}
                     onCloneInto={(path) => { void handleCloneIntoHere(path) }}
                     onOpenParent={repoLocation?.atFilesystemRoot ? undefined : handleNavigateParent}
@@ -1955,43 +1795,9 @@ export default function App() {
         onComplete={(input) => api.completePath(input).then((response) => response.suggestions)}
       />
 
-      <GitIdentityDialog
-        open={gitIdentityDialogOpen}
-        pending={gitIdentityPending}
-        error={gitIdentityError}
-        name={gitIdentityName}
-        email={gitIdentityEmail}
-        sshKeyPath={gitIdentitySshKeyPath}
-        sshKeys={gitIdentitySshKeys}
-        sshKeysMessage={gitIdentitySshKeysMessage}
-        sshKeysPending={gitIdentitySshKeysPending}
-        onOpenChange={(open) => {
-          if (!gitIdentityPending) setGitIdentityDialogOpen(open)
-        }}
-        onNameChange={setGitIdentityName}
-        onEmailChange={setGitIdentityEmail}
-        onSshKeyPathChange={setGitIdentitySshKeyPath}
-        onCancel={closeGitIdentityDialog}
-        onSave={() => { void saveGitIdentity() }}
-      />
+      <GitIdentityDialog {...gitIdentity.dialogProps} />
 
-      <FolderDeleteDialog
-        open={Boolean(folderDeletePreview)}
-        pending={folderDeletePending}
-        error={folderDeleteError}
-        path={folderDeletePreview?.path ?? ''}
-        name={folderDeletePreview?.name ?? ''}
-        fileCount={folderDeletePreview?.fileCount ?? 0}
-        folderCount={folderDeletePreview?.folderCount ?? 0}
-        message={folderDeletePreview?.message ?? ''}
-        confirmationName={folderDeleteConfirmationName}
-        onOpenChange={(open) => {
-          if (!open) closeFolderDeleteDialog()
-        }}
-        onConfirmationNameChange={setFolderDeleteConfirmationName}
-        onCancel={closeFolderDeleteDialog}
-        onDelete={() => { void submitFolderDelete() }}
-      />
+      <FolderDeleteDialog {...folderDelete.dialogProps} />
     </>
   )
 }

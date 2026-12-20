@@ -96,30 +96,6 @@ function makeMixedPlainParent(): {
   }
 }
 
-function makeRepoWithNestedIndependentRepo(): { outerRepo: string; vendorDir: string; innerRepo: string; cleanup: () => void } {
-  const outerRepo = mkdtempSync(join(tmpdir(), 'gitlocal-outer-repo-'))
-  const vendorDir = join(outerRepo, 'vendor')
-  const innerRepo = join(vendorDir, 'inner-repo')
-  mkdirSync(vendorDir)
-  mkdirSync(innerRepo)
-  spawnSync('git', ['init'], { cwd: outerRepo })
-  spawnSync('git', ['config', 'user.email', 'test@test.com'], { cwd: outerRepo })
-  spawnSync('git', ['config', 'user.name', 'Test'], { cwd: outerRepo })
-  writeFileSync(join(outerRepo, 'README.md'), '# outer')
-  writeFileSync(join(vendorDir, 'plain.txt'), 'plain vendor file')
-  spawnSync('git', ['add', 'README.md', 'vendor/plain.txt'], { cwd: outerRepo })
-  spawnSync('git', ['commit', '-m', 'outer init'], { cwd: outerRepo })
-
-  spawnSync('git', ['init'], { cwd: innerRepo })
-  spawnSync('git', ['config', 'user.email', 'test@test.com'], { cwd: innerRepo })
-  spawnSync('git', ['config', 'user.name', 'Test'], { cwd: innerRepo })
-  writeFileSync(join(innerRepo, 'README.md'), '# inner')
-  spawnSync('git', ['add', '.'], { cwd: innerRepo })
-  spawnSync('git', ['commit', '-m', 'inner init'], { cwd: innerRepo })
-
-  return { outerRepo, vendorDir, innerRepo, cleanup: () => rmSync(outerRepo, { recursive: true, force: true }) }
-}
-
 describe('folder and repository open handlers', () => {
   let validDir: string
   let cleanup: () => void
@@ -302,19 +278,6 @@ describe('folder and repository open handlers', () => {
     expect(getRepoPath()).toBe(realpathSync(validDir))
   })
 
-  it('returns browse results when loading folders', async () => {
-    const app = createApp('')
-    const client = testClient(app)
-    const res = await client.api.folder.browse.$get()
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.currentPath).toBe(process.cwd())
-    expect(Array.isArray(body.entries)).toBe(true)
-    expect(Array.isArray(body.roots)).toBe(true)
-    expect(body.canCreateChild).toBe(true)
-    expect(body.canCloneIntoChild).toBe(true)
-  })
-
   it('uses a non-git startup folder as the active folder root', async () => {
     const nonGitDir = mkdtempSync(join(tmpdir(), 'picker-start-'))
     try {
@@ -328,136 +291,6 @@ describe('folder and repository open handlers', () => {
       expect(body.isGitRepo).toBe(false)
     } finally {
       rmSync(nonGitDir, { recursive: true, force: true })
-    }
-  })
-
-  it('returns browse error details for a missing path', async () => {
-    const app = createApp('')
-    const client = testClient(app)
-    const res = await client.api.folder.browse.$get({
-      query: { path: '/definitely/missing/path/xyz' },
-    })
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.entries).toEqual([])
-    expect(body.error).toContain('Path does not exist')
-  })
-
-  it('returns an empty entry list when browse target is not a directory', async () => {
-    const app = createApp('')
-    const client = testClient(app)
-    const filePath = join(validDir, 'README.md')
-    const res = await client.api.folder.browse.$get({
-      query: { path: filePath },
-    })
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.currentPath).toBe(filePath)
-    expect(body.entries).toEqual([])
-    expect(body.error).toBe('')
-    expect(body.canCreateChild).toBe(false)
-    expect(body.canInitGit).toBe(false)
-  })
-
-  it('returns no parent path when browsing the filesystem root', async () => {
-    const app = createApp('')
-    const client = testClient(app)
-    const res = await client.api.folder.browse.$get({
-      query: { path: '/' },
-    })
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.currentPath).toBe('/')
-    expect(body.parentPath).toBeNull()
-  })
-
-  it('reports setup capabilities for git and non-git folders', async () => {
-    const nonGitDir = mkdtempSync(join(tmpdir(), 'folder-capabilities-'))
-    try {
-      let app = createApp('')
-      let client = testClient(app)
-      let res = await client.api.folder.browse.$get({ query: { path: validDir } })
-      let body = await res.json()
-      expect(body.isGitRepo).toBe(true)
-      expect(body.gitState).toBe('repository-root')
-      expect(body.openMode).toBe('repository')
-      expect(body.canOpen).toBe(true)
-      expect(body.canInitGit).toBe(false)
-
-      app = createApp('')
-      client = testClient(app)
-      res = await client.api.folder.browse.$get({ query: { path: nonGitDir } })
-      body = await res.json()
-      expect(body.isGitRepo).toBe(false)
-      expect(body.gitState).toBe('outside-repository')
-      expect(body.openMode).toBe('folder')
-      expect(body.canOpen).toBe(true)
-      expect(body.canInitGit).toBe(true)
-    } finally {
-      rmSync(nonGitDir, { recursive: true, force: true })
-    }
-  })
-
-  it('returns files and folders when browsing a plain folder', async () => {
-    const nonGitDir = mkdtempSync(join(tmpdir(), 'folder-entry-list-'))
-    try {
-      const nestedDir = join(nonGitDir, 'docs')
-      spawnSync('mkdir', [nestedDir])
-      writeFileSync(join(nonGitDir, 'README.md'), '# Folder')
-
-      const app = createApp('')
-      const client = testClient(app)
-      const res = await client.api.folder.browse.$get({ query: { path: nonGitDir } })
-      const body = await res.json()
-
-      expect(body.entries).toMatchObject([
-        { name: 'docs', path: nestedDir, type: 'dir', isGitRepo: false, gitState: 'outside-repository', openMode: 'folder' },
-        { name: 'README.md', path: join(nonGitDir, 'README.md'), type: 'file', isGitRepo: false, openMode: 'file' },
-      ])
-    } finally {
-      rmSync(nonGitDir, { recursive: true, force: true })
-    }
-  })
-
-  it('marks repository children inside plain folders as repositories', async () => {
-    const mixed = makeMixedPlainParent()
-    try {
-      const app = createApp('')
-      const client = testClient(app)
-      const res = await client.api.folder.browse.$get({ query: { path: mixed.parentDir } })
-      const body = await res.json()
-
-      expect(body.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          name: 'app-repo',
-          path: mixed.repoChild,
-          type: 'dir',
-          isGitRepo: true,
-          gitState: 'repository-root',
-          openMode: 'repository',
-          repositoryRootPath: realpathSync(mixed.repoChild),
-        }),
-        expect.objectContaining({
-          name: 'linked-repo',
-          path: mixed.linkedRepoChild,
-          type: 'dir',
-          isGitRepo: true,
-          gitState: 'repository-root',
-          openMode: 'repository',
-          repositoryRootPath: realpathSync(mixed.linkedRepoChild),
-        }),
-        expect.objectContaining({
-          name: 'worktree-repo',
-          path: mixed.worktreeChild,
-          type: 'dir',
-          isGitRepo: true,
-          gitState: 'repository-root',
-          openMode: 'repository',
-          repositoryRootPath: realpathSync(mixed.worktreeChild),
-        }),
-      ]))
-    } finally {
-      mixed.cleanup()
     }
   })
 
@@ -483,57 +316,11 @@ describe('folder and repository open handlers', () => {
     }
   })
 
-  it('marks empty repository children inside plain folders as repositories', async () => {
+  it('opens a regular sibling of repository children as a folder', async () => {
     const mixed = makeMixedPlainParent()
     try {
       const app = createApp('')
       const client = testClient(app)
-      const res = await client.api.folder.browse.$get({ query: { path: mixed.parentDir } })
-      const body = await res.json()
-
-      expect(body.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          name: 'empty-repo',
-          path: mixed.emptyRepoChild,
-          type: 'dir',
-          isGitRepo: true,
-          gitState: 'repository-root',
-          openMode: 'repository',
-          repositoryRootPath: realpathSync(mixed.emptyRepoChild),
-        }),
-      ]))
-    } finally {
-      mixed.cleanup()
-    }
-  })
-
-  it('keeps regular siblings beside repository children in folder mode', async () => {
-    const mixed = makeMixedPlainParent()
-    try {
-      const app = createApp('')
-      const client = testClient(app)
-      const browseRes = await client.api.folder.browse.$get({ query: { path: mixed.parentDir } })
-      const browseBody = await browseRes.json()
-
-      expect(browseBody.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          name: 'notes',
-          path: mixed.regularChild,
-          type: 'dir',
-          isGitRepo: false,
-          gitState: 'outside-repository',
-          openMode: 'folder',
-        }),
-        expect.objectContaining({
-          name: 'linked-notes',
-          path: mixed.linkedRegularChild,
-          type: 'dir',
-          isGitRepo: false,
-          gitState: 'outside-repository',
-          openMode: 'folder',
-        }),
-      ]))
-
       const openRes = await client.api.repo.open.$post({ json: { path: mixed.regularChild } })
       const openBody = await openRes.json()
 
@@ -545,86 +332,6 @@ describe('folder and repository open handlers', () => {
     } finally {
       mixed.cleanup()
     }
-  })
-
-  it('keeps browsing a parent folder when one child is a broken symlink', async () => {
-    const mixed = makeMixedPlainParent()
-    try {
-      const app = createApp('')
-      const client = testClient(app)
-      const res = await client.api.folder.browse.$get({ query: { path: mixed.parentDir } })
-      const body = await res.json()
-
-      expect(body.error).toBe('')
-      expect(body.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: 'app-repo', isGitRepo: true }),
-        expect.objectContaining({
-          name: 'broken-link',
-          path: mixed.brokenLink,
-          type: 'file',
-          isGitRepo: false,
-          openMode: 'blocked',
-        }),
-      ]))
-    } finally {
-      mixed.cleanup()
-    }
-  })
-
-  it('marks nested independent repositories as repositories without promoting their parent folder', async () => {
-    const nested = makeRepoWithNestedIndependentRepo()
-    try {
-      const app = createApp('')
-      const client = testClient(app)
-
-      const outerRes = await client.api.folder.browse.$get({ query: { path: nested.outerRepo } })
-      const outerBody = await outerRes.json()
-      expect(outerBody.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          name: 'vendor',
-          path: nested.vendorDir,
-          type: 'dir',
-          isGitRepo: false,
-          gitState: 'inside-repository',
-          openMode: 'folder',
-          repositoryRootPath: realpathSync(nested.outerRepo),
-        }),
-      ]))
-
-      const vendorRes = await client.api.folder.browse.$get({ query: { path: nested.vendorDir } })
-      const vendorBody = await vendorRes.json()
-      expect(vendorBody.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          name: 'inner-repo',
-          path: nested.innerRepo,
-          type: 'dir',
-          isGitRepo: true,
-          gitState: 'repository-root',
-          openMode: 'repository',
-          repositoryRootPath: realpathSync(nested.innerRepo),
-        }),
-      ]))
-    } finally {
-      nested.cleanup()
-    }
-  })
-
-  it('marks nested folders inside repositories as folders, not repositories', async () => {
-    const app = createApp('')
-    const client = testClient(app)
-    const res = await client.api.folder.browse.$get({ query: { path: validDir } })
-    const body = await res.json()
-
-    expect(body.entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        name: 'docs',
-        type: 'dir',
-        isGitRepo: false,
-        gitState: 'inside-repository',
-        openMode: 'folder',
-        repositoryRootPath: realpathSync(validDir),
-      }),
-    ]))
   })
 
   it('switches from a repo view to the folder view of the parent folder', async () => {
@@ -646,32 +353,6 @@ describe('folder and repository open handlers', () => {
     const body = await res.json()
     expect(body.ok).toBe(false)
     expect(body.error).toContain('No repository is currently open')
-  })
-
-  it('creates child folders from the setup routes', async () => {
-    const parentDir = mkdtempSync(join(tmpdir(), 'folder-create-child-'))
-    try {
-      const app = createApp('')
-      const client = testClient(app)
-      const res = await client.api.folder['create-child'].$post({
-        json: { parentPath: parentDir, name: 'child' },
-      })
-      const body = await res.json()
-      expect(body.ok).toBe(true)
-      expect(body.path).toBe(join(parentDir, 'child'))
-
-      const duplicate = await client.api.folder['create-child'].$post({
-        json: { parentPath: parentDir, name: 'child' },
-      })
-      expect((await duplicate.json()).error).toContain('already exists')
-
-      const missingFields = await client.api.folder['create-child'].$post({
-        json: {} as { parentPath?: string; name?: string },
-      })
-      expect((await missingFields.json()).error).toContain('folder name is required')
-    } finally {
-      rmSync(parentDir, { recursive: true, force: true })
-    }
   })
 
   it('initializes git repositories from the setup routes', async () => {
@@ -726,13 +407,6 @@ describe('folder and repository open handlers', () => {
 
   it('returns invalid JSON errors for setup mutation routes', async () => {
     const app = createApp('')
-    const createRes = await app.fetch(new Request('http://localhost/api/folder/create-child', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{bad',
-    }))
-    expect((await createRes.json()).error).toContain('Invalid JSON')
-
     const initRes = await app.fetch(new Request('http://localhost/api/folder/init-repository', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

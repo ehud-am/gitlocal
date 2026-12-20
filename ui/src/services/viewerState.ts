@@ -2,18 +2,15 @@ import type {
   DefaultReaderPreference,
   DefaultReaderPreferenceStatus,
   GeneratedLocalVisibility,
-  RecentItem,
   SearchContentKind,
   SearchMode,
   SearchPresentation,
   SearchTrackedMode,
   ViewerState,
 } from '../types'
-import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from './safeLocalStorage'
+import { safeLocalStorageGet, safeLocalStorageSet } from './safeLocalStorage'
 
-const RECENT_ITEMS_KEY = 'gitlocal:recent-items'
 const DEFAULT_READER_PROMPT_KEY = 'gitlocal:default-markdown-reader-prompt'
-const MAX_RECENT_ITEMS = 40
 
 const DEFAULT_READER_PROMPT: DefaultReaderPreference = {
   status: 'not-asked',
@@ -40,6 +37,40 @@ const DEFAULTS: ViewerState = {
   searchMode: 'both',
   searchCaseSensitive: false,
   tabs: [],
+}
+
+const VIEW_SETTINGS_KEY = 'gitlocal:view-settings'
+type ViewSettings = Pick<ViewerState, 'sidebarCollapsed' | 'hideDotfiles' | 'generatedLocalVisibility'>
+
+/** View options outlive the URL, so they survive a restart; URL parameters still win. */
+function readViewSettings(): ViewSettings {
+  const fallback = {
+    sidebarCollapsed: DEFAULTS.sidebarCollapsed,
+    hideDotfiles: DEFAULTS.hideDotfiles,
+    generatedLocalVisibility: DEFAULTS.generatedLocalVisibility,
+  }
+  try {
+    const parsed = JSON.parse(safeLocalStorageGet(VIEW_SETTINGS_KEY) ?? '{}') as Partial<ViewSettings>
+    return {
+      sidebarCollapsed: parsed.sidebarCollapsed === true,
+      hideDotfiles: parsed.hideDotfiles === true,
+      generatedLocalVisibility: parseGeneratedLocalVisibility(parsed.generatedLocalVisibility ?? null),
+    }
+  } catch {
+    return fallback
+  }
+}
+
+function writeViewSettings(state: ViewerState): void {
+  try {
+    safeLocalStorageSet(VIEW_SETTINGS_KEY, JSON.stringify({
+      sidebarCollapsed: state.sidebarCollapsed,
+      hideDotfiles: state.hideDotfiles,
+      generatedLocalVisibility: state.generatedLocalVisibility,
+    }))
+  } catch {
+    // Storage can be unavailable (private mode); the URL still holds the settings.
+  }
 }
 
 function parseBoolean(value: string | null, fallback: boolean): boolean {
@@ -108,6 +139,7 @@ function parseTabs(values: string[]): string[] {
 
 export function readViewerState(): ViewerState {
   const params = getParams()
+  const saved = readViewSettings()
   const presentation = params.get('searchPresentation')
   const searchPresentation: SearchPresentation = presentation === 'expanded' ? 'expanded' : 'collapsed'
   const searchModeParam = params.get('searchMode')
@@ -127,9 +159,11 @@ export function readViewerState(): ViewerState {
           ? 'file'
           : DEFAULTS.pathType,
     raw: parseBoolean(params.get('raw'), DEFAULTS.raw),
-    sidebarCollapsed: parseBoolean(params.get('sidebarCollapsed'), DEFAULTS.sidebarCollapsed),
-    hideDotfiles: parseBoolean(params.get('hideDotfiles'), DEFAULTS.hideDotfiles),
-    generatedLocalVisibility: parseGeneratedLocalVisibility(params.get('generatedLocalVisibility')),
+    sidebarCollapsed: parseBoolean(params.get('sidebarCollapsed'), saved.sidebarCollapsed),
+    hideDotfiles: parseBoolean(params.get('hideDotfiles'), saved.hideDotfiles),
+    generatedLocalVisibility: params.has('generatedLocalVisibility')
+      ? parseGeneratedLocalVisibility(params.get('generatedLocalVisibility'))
+      : saved.generatedLocalVisibility,
     searchRootPath: params.get('searchRootPath') ?? DEFAULTS.searchRootPath,
     searchContentKind: parseSearchContentKind(params.get('searchContentKind')),
     searchTrackedMode: parseSearchTrackedMode(params.get('searchTrackedMode')),
@@ -165,6 +199,8 @@ export function writeViewerState(partial: Partial<ViewerState>): ViewerState {
   for (const tab of next.tabs ?? []) params.append('tab', tab)
 
   writeParams(params)
+  // Saved on every write, so a parameter left out of the URL reads back as this value.
+  writeViewSettings(next)
   return next
 }
 
@@ -207,61 +243,4 @@ export function writeDefaultReaderPromptPreference(
 
   safeLocalStorageSet(DEFAULT_READER_PROMPT_KEY, JSON.stringify(preference))
   return preference
-}
-
-function readRecentItemsFromStorage(): RecentItem[] {
-  try {
-    const raw = safeLocalStorageGet(RECENT_ITEMS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as RecentItem[]
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item) => item && typeof item.path === 'string' && (item.type === 'file' || item.type === 'folder'))
-  } catch {
-    return []
-  }
-}
-
-export function readRecentItems(): RecentItem[] {
-  return readRecentItemsFromStorage()
-}
-
-function isSameRecentItem(a: RecentItem, b: RecentItem): boolean {
-  return a.path === b.path && (a.root ?? '') === (b.root ?? '')
-}
-
-function normalizeRecentItem(item: RecentItem, timestampField: 'lastViewedAt' | 'lastChangedAt'): RecentItem | null {
-  const normalizedPath = item.path.trim()
-  if (!normalizedPath) return null
-  return {
-    ...item,
-    path: normalizedPath,
-    label: item.label || normalizedPath.split('/').pop() || normalizedPath,
-    [timestampField]: item[timestampField] ?? new Date().toISOString(),
-  }
-}
-
-export function rememberRecentItem(item: RecentItem): RecentItem[] {
-  const nextItem = normalizeRecentItem(item, 'lastViewedAt')
-  if (!nextItem) return readRecentItemsFromStorage()
-
-  const withoutDuplicate = readRecentItemsFromStorage().filter((existing) => !isSameRecentItem(existing, nextItem))
-  const next = [nextItem, ...withoutDuplicate].slice(0, MAX_RECENT_ITEMS)
-  safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(next))
-  return next
-}
-
-export function rememberRecentChangedItems(items: RecentItem[]): RecentItem[] {
-  let current = readRecentItemsFromStorage()
-  for (const item of items) {
-    const nextItem = normalizeRecentItem(item, 'lastChangedAt')
-    if (!nextItem) continue
-    current = [nextItem, ...current.filter((existing) => !isSameRecentItem(existing, nextItem))].slice(0, MAX_RECENT_ITEMS)
-  }
-
-  safeLocalStorageSet(RECENT_ITEMS_KEY, JSON.stringify(current))
-  return current
-}
-
-export function clearRecentItems(): void {
-  safeLocalStorageRemove(RECENT_ITEMS_KEY)
 }

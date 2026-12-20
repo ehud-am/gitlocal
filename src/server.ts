@@ -15,7 +15,6 @@ import {
   repositoryParentFolderHandler,
   repositoryChangesHandler,
   repositoryLocationHandler,
-  repositoryNavigationHintsHandler,
   repositorySummaryHandler,
   defaultReaderPreferenceHandler,
   defaultReaderPreferenceUpdateHandler,
@@ -30,10 +29,8 @@ import {
   deleteFileHandler,
 } from './handlers/file.js'
 import {
-  folderBrowseHandler,
   folderCloneRepositoryHandler,
   createFolderHandler,
-  folderCreateChildHandler,
   folderDeletePreviewHandler,
   folderInitRepositoryHandler,
   deleteFolderHandler,
@@ -214,8 +211,8 @@ export function resolveOpenTarget(inputPath: string, source: StartupOpenSource):
 // location and record why, rather than each caller re-deriving both.
 function applyOsDefaultFallback(reason: string, resolvedPath: string): void {
   const fallback = resolveOsDefaultLocation()
-  currentRepoPath = ''
-  currentPickerPath = fallback.path
+  currentRepoPath = fallback.path
+  currentPickerPath = ''
   currentStartupFolderResolution = buildSafeFallbackResolution(fallback, reason, {
     lastUsedPath: currentStartupFolderResolution?.lastUsedPath ?? resolvedPath,
   })
@@ -339,8 +336,6 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.post('/api/folder', createFolderHandler)
   app.get('/api/folder/delete-preview', folderDeletePreviewHandler)
   app.delete('/api/folder', deleteFolderHandler)
-  app.get('/api/folder/browse', folderBrowseHandler)
-  app.post('/api/folder/create-child', folderCreateChildHandler)
   app.post('/api/folder/init-repository', folderInitRepositoryHandler)
   app.post('/api/folder/clone-repository', folderCloneRepositoryHandler)
   app.post('/api/repo/open', repositoryOpenHandler)
@@ -348,7 +343,6 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.get('/api/repo/summary', repositorySummaryHandler)
   app.get('/api/repo/changes', repositoryChangesHandler)
   app.get('/api/repo/location', repositoryLocationHandler)
-  app.get('/api/repo/navigation-hints', repositoryNavigationHintsHandler)
   app.get('/api/path/complete', pathCompleteHandler)
   app.get('/api/search', searchHandler)
   app.get('/api/sync', syncHandler)

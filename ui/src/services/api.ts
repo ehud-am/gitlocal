@@ -15,10 +15,7 @@ import type {
   ChangedFilesResponse,
   ManualFileMutationRequest,
   ManualFileOperationResult,
-  NavigationHintsResponse,
   FolderCloneRepositoryRequest,
-  FolderCreateChildRequest,
-  FolderBrowseResponse,
   FolderInitRepositoryRequest,
   LocalActionResponse,
   RepoInfo,
@@ -130,18 +127,6 @@ export const api = {
     return request(`/api/repo/changes${buildQuery(params)}`)
   },
 
-  getNavigationHints: (
-    branch?: string,
-    includeRecent = true,
-    includeGeneratedLocal = false,
-  ): Promise<NavigationHintsResponse> => {
-    const params = new URLSearchParams()
-    if (branch) params.set('branch', branch)
-    if (!includeRecent) params.set('includeRecent', 'false')
-    if (includeGeneratedLocal) params.set('includeGeneratedLocal', 'true')
-    return request(`/api/repo/navigation-hints${buildQuery(params)}`)
-  },
-
   getBranches: (): Promise<Branch[]> => request('/api/branches'),
 
   getTree: (path: string, branch?: string): Promise<TreeNode[]> => {
@@ -229,20 +214,11 @@ export const api = {
     return request(`/api/sync${buildQuery(params)}`)
   },
 
-  getFolderBrowse: (path?: string): Promise<FolderBrowseResponse> => {
-    const params = new URLSearchParams()
-    if (path) params.set('path', path)
-    return request(`/api/folder/browse${buildQuery(params)}`)
-  },
-
   completePath: (input: string): Promise<PathCompletionResponse> =>
     request<PathCompletionResponse>(`/api/path/complete${buildQuery(new URLSearchParams({ input }))}`),
 
   openRepository: (path: string): Promise<LocalActionResponse> =>
     mutate('/api/repo/open', 'POST', { path }),
-
-  createChildFolder: (payload: FolderCreateChildRequest): Promise<LocalActionResponse> =>
-    mutate('/api/folder/create-child', 'POST', payload, { throwOnError: false }),
 
   initFolderRepository: (payload: FolderInitRepositoryRequest): Promise<LocalActionResponse> =>
     mutate('/api/folder/init-repository', 'POST', payload, { throwOnError: false }),

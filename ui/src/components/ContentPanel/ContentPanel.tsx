@@ -3,9 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../services/api'
 import type {
   GeneratedLocalVisibility,
-  NavigationHintsResponse,
-  RecentItem,
-  RepoSummaryResponse,
   FileSyncState,
   FolderOperationResult,
   ManualFileOperationResult,
@@ -73,9 +70,6 @@ interface Props {
   nativeSelectAllToken?: number
   branch: string
   isGitRepo?: boolean
-  repoSummary?: RepoSummaryResponse
-  navigationHints?: NavigationHintsResponse
-  recentItems?: RecentItem[]
   generatedLocalVisibility?: GeneratedLocalVisibility
   hideDotfiles?: boolean
   onNavigate: (path: string) => void
@@ -207,9 +201,6 @@ export default function ContentPanel({
   nativeSelectAllToken = 0,
   branch,
   isGitRepo = false,
-  repoSummary,
-  navigationHints,
-  recentItems = [],
   generatedLocalVisibility = 'hide',
   hideDotfiles = false,
   onNavigate,
@@ -654,92 +645,6 @@ export default function ContentPanel({
     })
   }
 
-  function renderShortcutButton(item: { path: string; label: string; type?: 'file' | 'folder'; available?: boolean; reason?: string }, fallbackType: 'file' | 'dir'): JSX.Element {
-    const itemType = item.type === 'folder' || fallbackType === 'dir' ? 'dir' : 'file'
-    return (
-      <button
-        key={`${item.path}:${item.label}`}
-        type="button"
-        className="dashboard-shortcut"
-        disabled={item.available === false}
-        onClick={() => onOpenPath(item.path, itemType, false)}
-      >
-        <span className="dashboard-shortcut-label">{item.label}</span>
-        <span className="dashboard-shortcut-path">{item.reason ?? item.path}</span>
-      </button>
-    )
-  }
-
-  function renderRootDashboard(entries: TreeNode[]): JSX.Element | null {
-    // The dashboard summarizes a repository (status, key documents, changes); a plain folder has
-    // none of that, and its contents are already listed in the table above.
-    if (selectedPathType !== 'none' || !isGitRepo) return null
-    const keyDocuments = navigationHints?.keyDocuments ?? repoSummary?.keyDocuments ?? []
-    const changedItems = navigationHints?.changedItems ?? []
-    const recent = recentItems.length > 0 ? recentItems : navigationHints?.recentItems ?? repoSummary?.recentItems ?? []
-
-    return (
-      <section className="root-dashboard" aria-label="repository dashboard">
-        <div className="root-dashboard-header">
-          <div>
-            <p className="content-directory-kicker">Repository dashboard</p>
-            <h2 className="content-directory-heading">{repoSummary?.repoName ?? 'Repository'}</h2>
-          </div>
-          {repoSummary?.statusSummary ? (
-            <p className={`repo-dashboard-status repo-dashboard-status-${repoSummary.statusSummary.tone}`}>
-              {repoSummary.statusSummary.text}
-            </p>
-          ) : null}
-        </div>
-        {keyDocuments.length > 0 ? (
-          <section className="dashboard-section" aria-label="key documents">
-            <h3>Key documents</h3>
-            <div className="dashboard-shortcut-grid">
-              {keyDocuments.slice(0, 6).map((item) => renderShortcutButton({
-                path: item.path,
-                label: item.label,
-                available: item.available,
-                reason: item.reason,
-              }, item.category === 'docs' || item.category === 'specs' || item.category === 'folder' ? 'dir' : 'file'))}
-            </div>
-          </section>
-        ) : null}
-        {recent.length > 0 ? (
-          <section className="dashboard-section" aria-label="recent files">
-            <h3>Recent files</h3>
-            <div className="dashboard-shortcut-grid">
-              {recent.slice(0, 6).map((item) => renderShortcutButton({
-                path: item.path,
-                label: item.label,
-                type: item.type,
-                available: item.available,
-                reason: item.lastChangedAt ? 'Changed recently' : 'Viewed recently',
-              }, item.type === 'folder' ? 'dir' : 'file'))}
-            </div>
-          </section>
-        ) : null}
-        {changedItems.length > 0 ? (
-          <section className="dashboard-section" aria-label="recently changed files">
-            <h3>Recently changed</h3>
-            <div className="dashboard-shortcut-grid">
-              {changedItems.slice(0, 6).map((item) => renderShortcutButton({
-                path: item.path,
-                label: item.name,
-                type: item.type === 'folder' ? 'folder' : 'file',
-                available: item.canOpen,
-                reason: item.reviewHint,
-              }, item.type === 'folder' ? 'dir' : 'file'))}
-            </div>
-          </section>
-        ) : null}
-        <section className="dashboard-section" aria-label="raw directory browsing">
-          <h3>Browse repository files</h3>
-          <p>{entries.length} visible {entries.length === 1 ? 'item' : 'items'} in the repository root.</p>
-        </section>
-      </section>
-    )
-  }
-
   function renderDirectoryList(path: string, entries: TreeNode[]): JSX.Element {
     const hasIntro = Boolean(emptyStateTitle || emptyStateDetail)
     const isRootView = selectedPathType === 'none'
@@ -950,7 +855,6 @@ export default function ContentPanel({
               </>
             )}
           </section>
-          {!directoryReadmePath ? renderRootDashboard(visibleEntries) : null}
           {directoryReadmePath ? (
             <section
               id="folder-readme"

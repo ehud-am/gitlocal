@@ -130,7 +130,7 @@ Use the macOS app beta if you are on a Mac and want a normal app experience with
 - **Browse local projects like in Finder**: a path bar from the filesystem root to the current item, Back/Forward (browser Back, Alt+Left/Right, Cmd+[ / Cmd+] in the macOS app), Cmd/Ctrl+Up for the enclosing folder, and a folder list with Date Modified, Size and Kind columns where a click selects, arrow keys move, and a double click or Enter opens. Folders and Git repositories behave the same way; a repository is marked "Git" and moving in or out of one needs no confirmation. The keyboard-navigable sidebar tree works alongside it.
 - **Keep several files open in tabs**, like a code editor: opening a file adds a tab next to a folder tab, and closing the last file tab returns to the folder view. Open tabs survive a reload.
 - **Read Markdown clearly** in the normal repository viewer with GitHub-like rendering, relative links, heading anchors, rendered find highlights, and share/copy actions.
-- **Start from useful repository context** with a root dashboard for status, key documents, recent files, recently changed files, and raw directory browsing.
+- **Start from the folder itself**: the root view lists the files and shows the README below them; changes and branch status sit in the location bar.
 - **Review background changes** with active-file refresh/deletion notices and a changed-files panel for modified, deleted, untracked, generated, and local-only paths.
 - **Search intentionally** with a separate repository search surface, current-folder and Markdown-focused scopes, generated/local controls, result counts, and file-level find inside the current file.
 - **Understand git state quickly** through a plain-language repository summary with branch, remote, sync, and local-change context backed by technical badges.
@@ -190,7 +190,7 @@ node dist/cli.js .
 # Open a specific repository
 node dist/cli.js ~/projects/my-app
 
-# Open the folder picker
+# Open the last folder you used (or your home folder)
 node dist/cli.js
 ```
 
@@ -312,18 +312,16 @@ gitlocal/
 │   └── handlers/
 │       ├── repo.ts      — /api/info, /api/readme, /api/branches, /api/repo/open, and git-specific repo actions
 │       ├── file.ts      — /api/tree and /api/file
-│       ├── folder.ts    — /api/folder browsing, setup, create, and delete actions
+│       ├── folder.ts    — /api/folder create, delete, git init and clone actions
 │       ├── sync.ts      — /api/sync
 │       └── search.ts    — /api/search
 └── ui/src/
-    ├── App.tsx                      — layout, repo sync polling, deferred git context, dialogs, README auto-load, picker mode
+    ├── App.tsx                      — layout, navigation and history, repo sync polling, README auto-load
     ├── components/
     │   ├── FileTree/                — lazy expand/collapse tree
-    │   ├── Breadcrumb/              — path navigation
     │   ├── ContentPanel/            — Markdown, code, image, binary rendering, and local file editing
     │   ├── ContentTabs/             — file tab strip above the content panel
-    │   ├── RepoContext/             — branch switcher, sync summary, repo metadata, and identity editing
-    │   └── Picker/                  — PickerPage table browser with setup actions
+    │   └── RepoContext/             — path bar, branch switcher, sync summary, and identity editing
     └── services/api.ts              — typed fetch wrappers for all endpoints
 ```
 
@@ -350,7 +348,7 @@ All endpoints are served under `/api/`:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/info` | Active root metadata (name, branch, isGitRepo, pickerMode) |
+| `GET /api/info` | Active root metadata (name, branch, isGitRepo) |
 | `GET /api/git/context` | Deferred git identity and selected remote context for the active repository |
 | `GET /api/readme` | Detects and returns the README filename for the current repo |
 | `GET /api/branches` | List of branches with `isCurrent` flag |
@@ -362,7 +360,6 @@ All endpoints are served under `/api/`:
 | `GET /api/file?path=&branch=` | File content with type and language detection |
 | `GET /api/repo/summary?branch=` | Plain-language repository status, key documents, and local/generated visibility context |
 | `GET /api/repo/changes?branch=&includeGeneratedLocal=` | Changed-file review items with status, availability, and local/generated labels |
-| `GET /api/repo/navigation-hints?branch=&includeRecent=&includeGeneratedLocal=` | Key documents and navigation shortcuts for the root dashboard |
 | `GET /api/search?query=&branch=&mode=&caseSensitive=&rootPath=&contentKinds=&trackedMode=&limit=&cursor=` | Scoped repository search across file names, contents, Markdown, current folder, and generated/local modes |
 | `POST /api/file` | Create a new file in the current folder root or repository working tree |
 | `PUT /api/file` | Update an existing file using its revision token, returning a conflict if the file changed on disk |
@@ -371,11 +368,9 @@ All endpoints are served under `/api/`:
 | `GET /api/folder/delete-preview?path=` | Preview recursive folder deletion impact before confirmation |
 | `DELETE /api/folder` | Delete a subfolder after exact typed-name confirmation and preview-impact validation |
 | `GET /api/sync?path=&branch=` | Working-tree and upstream sync summary for the current path and branch |
-| `GET /api/folder/browse?path=` | Folder-picker directory listing with files, folders, and git-repo detection |
-| `POST /api/repo/open` | Open a local folder or repository root from the picker UI (body: `{"path":"..."}`) |
-| `POST /api/folder/create-child` | Create a child folder from the picker setup flow |
-| `POST /api/folder/init-repository` | Initialize git in the selected picker folder |
-| `POST /api/folder/clone-repository` | Clone a repository into a child folder from the picker |
+| `POST /api/repo/open` | Open a local folder or repository root (body: `{"path":"..."}`) |
+| `POST /api/folder/init-repository` | Initialize git in a folder |
+| `POST /api/folder/clone-repository` | Clone a repository into a child folder |
 | `POST /api/repo/parent-folder` | Leave the current repository view and browse its parent folder |
 
 ---

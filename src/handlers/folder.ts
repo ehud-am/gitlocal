@@ -1,29 +1,20 @@
 import type { Context } from 'hono'
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import { dirname, resolve, sep } from 'node:path'
-import { homedir } from 'node:os'
 import {
   cloneRepositoryInto,
   countWorkingTreeFolderImpact,
-  createChildFolder,
   createWorkingTreeFolder,
   deleteWorkingTreeFolder,
-  classifyLocalPath,
   getRepoParentPath,
   initializeGitRepository,
   isWorkingTreeBranch,
   normalizeRepoRelativePath,
   resolveCurrentBranch,
 } from '../git/repo.js'
-import { getPickerPath, setPickerPath } from '../server.js'
 import { rememberStartupFolder } from '../services/startup-preferences.js'
 import { blockedMutationResponse } from './mutation-response.js'
 import type {
-  FolderBrowseEntry,
-  FolderBrowseResponse,
   FolderCloneRepositoryRequest,
   FolderCreateRequest,
-  FolderCreateChildRequest,
   FolderDeleteRequest,
   FolderInitRepositoryRequest,
   FolderOperation,
@@ -32,73 +23,6 @@ import type {
 } from '../types.js'
 
 type Variables = { repoPath: string; pickerPath: string }
-
-function getRoots(): string[] {
-  /* v8 ignore next 10 */
-  if (process.platform === 'win32') {
-    const roots: string[] = []
-
-    for (let code = 65; code <= 90; code += 1) {
-      const root = `${String.fromCharCode(code)}:\\`
-      if (existsSync(root)) roots.push(root)
-    }
-
-    return roots.length > 0 ? roots : [homedir()]
-  }
-
-  return [sep]
-}
-
-function listFolderEntries(currentPath: string): FolderBrowseEntry[] {
-  try {
-    return readdirSync(currentPath, { withFileTypes: true })
-      .map((entry) => {
-        const path = resolve(currentPath, entry.name)
-        const classification = classifyLocalPath(path)
-        const type = classification.pathType === 'directory' ? 'dir' as const : 'file' as const
-        return {
-          name: entry.name,
-          path,
-          type,
-          isGitRepo: type === 'dir' && classification.gitState === 'repository-root',
-          gitState: type === 'dir' ? classification.gitState : undefined,
-          openMode: classification.openMode,
-          ...(classification.repositoryRootPath ? { repositoryRootPath: classification.repositoryRootPath } : {}),
-        }
-      })
-      .sort((a, b) => {
-        /* v8 ignore next */
-        if (a.isGitRepo !== b.isGitRepo) return a.isGitRepo ? -1 : 1
-        if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
-        return a.name.localeCompare(b.name)
-      })
-    /* v8 ignore next 3 */
-  } catch {
-    return []
-  }
-}
-
-function getParentPath(currentPath: string): string | null {
-  const parent = dirname(currentPath)
-  return parent === currentPath ? null : parent
-}
-
-function getBrowseCapabilities(currentPath: string): Pick<FolderBrowseResponse, 'isGitRepo' | 'gitState' | 'openMode' | 'repositoryRootPath' | 'canOpen' | 'canCreateChild' | 'canInitGit' | 'canCloneIntoChild'> {
-  const exists = existsSync(currentPath)
-  const isDirectory = exists && statSync(currentPath).isDirectory()
-  const classification = exists ? classifyLocalPath(currentPath) : null
-  const isGitRepo = isDirectory && classification?.gitState === 'repository-root'
-
-  return {
-    isGitRepo,
-    ...(classification ? { gitState: classification.gitState, openMode: classification.openMode } : {}),
-    ...(classification?.repositoryRootPath ? { repositoryRootPath: classification.repositoryRootPath } : {}),
-    canOpen: isDirectory,
-    canCreateChild: isDirectory,
-    canInitGit: isDirectory && !isGitRepo,
-    canCloneIntoChild: isDirectory,
-  }
-}
 
 function getActionError(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message
@@ -144,75 +68,6 @@ function buildDeleteWarning(name: string, fileCount: number, folderCount: number
   const fileText = fileCount === 1 ? '1 file' : `${fileCount} files`
   const folderText = folderCount === 1 ? '1 nested folder' : `${folderCount} nested folders`
   return `This will permanently delete ${name} and all of its contents, including ${fileText} and ${folderText}.`
-}
-
-export async function folderBrowseHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  const requestedPath = c.req.query('path') ?? ''
-  const homePath = homedir()
-  /* v8 ignore next */
-  const defaultPath = getPickerPath() || homePath
-  const currentPath = requestedPath ? resolve(requestedPath) : defaultPath
-
-  if (!existsSync(currentPath)) {
-    const res: FolderBrowseResponse = {
-      currentPath,
-      parentPath: null,
-      homePath,
-      roots: getRoots().map((path) => ({ name: path, path })),
-      entries: [],
-      error: `Path does not exist: ${currentPath}`,
-      isGitRepo: false,
-      gitState: 'outside-repository',
-      openMode: 'blocked',
-      canOpen: false,
-      canCreateChild: false,
-      canInitGit: false,
-      canCloneIntoChild: false,
-    }
-    return c.json(res)
-  }
-
-  setPickerPath(currentPath)
-  rememberStartupFolder(currentPath, 'picker-open')
-
-  const res: FolderBrowseResponse = {
-    currentPath,
-    parentPath: getParentPath(currentPath),
-    homePath,
-    roots: getRoots().map((path) => ({ name: path, path })),
-    entries: listFolderEntries(currentPath),
-    error: '',
-    ...getBrowseCapabilities(currentPath),
-  }
-  return c.json(res)
-}
-
-export async function folderCreateChildHandler(c: Context<{ Variables: Variables }>): Promise<Response> {
-  let payload: FolderCreateChildRequest
-  try {
-    payload = await c.req.json<FolderCreateChildRequest>()
-  } catch {
-    return c.json({ ok: false, error: 'Invalid JSON body.' }, 400)
-  }
-
-  try {
-    const path = createChildFolder(payload.parentPath ?? '', payload.name ?? '')
-    rememberStartupFolder(path, 'picker-open')
-    return c.json({
-      ok: true,
-      error: '',
-      path,
-      message: 'Folder created successfully.',
-    })
-  } catch (error) {
-    return c.json(
-      {
-        ok: false,
-        error: getActionError(error, 'Failed to create the folder.'),
-      },
-      isFilesystemError(error) ? 500 : 400,
-    )
-  }
 }
 
 export async function createFolderHandler(c: Context<{ Variables: Variables }>): Promise<Response> {

@@ -14,7 +14,6 @@ import type {
   GitContext,
   GitIdentityUpdateResponse,
   GitUserIdentity,
-  KeyDocumentItem,
   LocalPathClassification,
   LocalGitState,
   RepoSyncState,
@@ -949,24 +948,6 @@ export function getTrackedPathType(repoPath: string, filePath: string, trackedFi
   return files.some((candidate) => candidate.startsWith(`${filePath}/`)) ? 'dir' : 'missing'
 }
 
-export function nearestExistingTrackedRepoPath(repoPath: string, filePath: string): string {
-  if (!filePath) return ''
-
-  let current = filePath
-  while (current) {
-    const currentType = getTrackedPathType(repoPath, current)
-    if (currentType === 'file' || currentType === 'dir') {
-      return current
-    }
-
-    const boundary = current.lastIndexOf('/')
-    if (boundary < 0) break
-    current = current.slice(0, boundary)
-  }
-
-  return ''
-}
-
 export function getWorkingTreeRevision(repoPath: string): string {
   const hash = createHash('sha1')
   hash.update(getCurrentBranch(repoPath))
@@ -1332,22 +1313,6 @@ export function summarizeChangedFiles(items: ChangedFileItem[]): {
     remoteRelevant: items.filter((item) => item.changeState === 'local-committed' || item.changeState === 'remote-committed' || item.changeState === 'diverged').length,
     tracked: items.filter((item) => item.generatedLocalState === 'tracked').length,
   }
-}
-
-export function findKeyDocuments(repoPath: string): KeyDocumentItem[] {
-  const candidates: Array<Omit<KeyDocumentItem, 'available'>> = [
-    { path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview' },
-    { path: 'AGENTS.md', label: 'Agent instructions', category: 'agent-instructions', reason: 'Codex and agent guidance' },
-    { path: 'specs', label: 'Specs', category: 'specs', reason: 'Feature specifications' },
-    { path: 'docs', label: 'Docs', category: 'docs', reason: 'Project documentation' },
-  ]
-
-  return candidates
-    .map((candidate) => ({
-      ...candidate,
-      available: getPathType(repoPath, candidate.path) !== 'missing',
-    }))
-    .filter((candidate) => candidate.available)
 }
 
 function toneForRepoSync(repoSync: RepoSyncState, localChangeCount: number): RepositoryStatusTone {
@@ -1718,26 +1683,6 @@ function validateChildFolderName(name: string): string {
   }
 
   return trimmed
-}
-
-export function createChildFolder(parentPath: string, name: string): string {
-  const normalizedName = validateChildFolderName(name)
-  if (!existsSync(parentPath) || !statSync(parentPath).isDirectory()) {
-    throw new Error('The selected parent folder is not available.')
-  }
-
-  const createdPath = resolve(parentPath, normalizedName)
-  /* v8 ignore next -- validateChildFolderName prevents separators, so this is purely defensive */
-  if (dirname(createdPath) !== resolve(parentPath)) {
-    throw new Error('The new folder must stay inside the selected parent.')
-  }
-
-  if (existsSync(createdPath)) {
-    throw new Error('A file or folder with that name already exists.')
-  }
-
-  mkdirSync(createdPath, { recursive: false })
-  return createdPath
 }
 
 export function initializeGitRepository(path: string): string {

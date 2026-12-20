@@ -302,9 +302,6 @@ describe('RepoContextHeader', () => {
             localChangeCount: 2,
             untrackedChangeCount: 1,
           },
-          keyDocuments: [],
-          recentItems: [],
-          visibility: { generatedLocalMode: 'hide', hiddenCount: 3 },
         }}
         onBranchChange={vi.fn()}
         onOpenLocation={vi.fn()}

@@ -180,7 +180,7 @@ describe('ContentPanel', () => {
     expect(screen.queryByText(/does not have any visible files yet/i)).not.toBeInTheDocument()
   })
 
-  it('shows no repository dashboard for a plain folder, and offers the folder actions', async () => {
+  it('offers the folder actions', async () => {
     const onInitGit = vi.fn()
     const onCloneInto = vi.fn()
     vi.mocked(api.getTree).mockResolvedValue([{ name: 'notes', path: 'notes', type: 'dir', localOnly: false }])
@@ -192,7 +192,6 @@ describe('ContentPanel', () => {
         selectedPath=""
         selectedPathType="none"
         branch=""
-        recentItems={[{ path: 'elsewhere.md', type: 'file', label: 'elsewhere.md', available: true }]}
         onNavigate={vi.fn()}
         onOpenPath={vi.fn()}
         onInitGit={onInitGit}
@@ -201,8 +200,6 @@ describe('ContentPanel', () => {
     )
 
     expect((await screen.findAllByText('notes')).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('region', { name: /repository dashboard/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/browse repository files/i)).not.toBeInTheDocument()
 
     await openFolderActionsMenu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Run git init' }))
@@ -214,58 +211,6 @@ describe('ContentPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New folder' }))
     expect(screen.getByLabelText('Folder name')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'top folder' })).toBeInTheDocument()
-  })
-
-  it('renders root dashboard sections with key, recent, changed, and raw browsing shortcuts', async () => {
-    const onOpenPath = vi.fn()
-    vi.mocked(api.getTree).mockResolvedValue([
-      { name: 'README.md', path: 'README.md', type: 'file', localOnly: false },
-      { name: 'docs', path: 'docs', type: 'dir', localOnly: false },
-    ])
-
-    renderWithClient(
-      <ContentPanel
-        canMutateFiles={false}
-        refreshToken={0}
-        selectedPath=""
-        selectedPathType="none"
-        branch="main"
-        isGitRepo
-        repoSummary={{
-          repoName: 'repo',
-          branch: 'main',
-          statusSummary: {
-            text: 'main has no local changes.',
-            tone: 'neutral',
-            remoteLabel: 'origin',
-            syncState: 'up-to-date',
-            localChangeCount: 0,
-            untrackedChangeCount: 0,
-          },
-          keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-          recentItems: [],
-          visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-        }}
-        navigationHints={{
-          keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-          recentItems: [],
-          changedItems: [{ path: 'docs/guide.md', name: 'guide.md', type: 'file', changeState: 'modified', generatedLocalState: 'tracked', sourcePath: '', canOpen: true, reviewHint: 'Modified locally' }],
-        }}
-        recentItems={[{ path: 'docs', type: 'folder', label: 'docs', available: true, lastViewedAt: '2026-06-11T12:00:00.000Z' }]}
-        onNavigate={vi.fn()}
-        onOpenPath={onOpenPath}
-      />,
-    )
-
-    expect(await screen.findByRole('region', { name: /repository dashboard/i })).toBeInTheDocument()
-    expect(screen.getByText(/main has no local changes/i)).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: /key documents/i })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: /recent files/i })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: /recently changed files/i })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: /raw directory browsing/i })).toHaveTextContent('2 visible items')
-
-    fireEvent.click(within(screen.getByRole('region', { name: /key documents/i })).getByRole('button', { name: /README/i }))
-    expect(onOpenPath).toHaveBeenCalledWith('README.md', 'file', false)
   })
 
   it('renders a git README directly without folder tabs', async () => {
@@ -284,22 +229,6 @@ describe('ContentPanel', () => {
         selectedPathType="none"
         branch="main"
         isGitRepo
-        repoSummary={{
-          repoName: 'repo',
-          branch: 'main',
-          statusSummary: {
-            text: 'main has no local changes.',
-            tone: 'neutral',
-            remoteLabel: 'origin',
-            syncState: 'up-to-date',
-            localChangeCount: 0,
-            untrackedChangeCount: 0,
-          },
-          keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-          recentItems: [],
-          visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-        }}
-        navigationHints={{ keyDocuments: [], recentItems: [], changedItems: [] }}
         onNavigate={vi.fn()}
         onOpenPath={vi.fn()}
       />,
@@ -310,7 +239,6 @@ describe('ContentPanel', () => {
     const readmeRegion = await screen.findByRole('region', { name: /folder readme/i })
     expect(directoryTable.compareDocumentPosition(readmeRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Root readme' }, { timeout: 5000 })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: /repository dashboard/i })).not.toBeInTheDocument()
   })
 
   it('renders a non-git README directly without folder tabs', async () => {

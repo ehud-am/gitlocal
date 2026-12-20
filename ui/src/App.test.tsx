@@ -39,14 +39,11 @@ vi.mock('./services/api', () => ({
     getSearchResults: vi.fn(),
     getChangedFiles: vi.fn(),
     getRepoSummary: vi.fn(),
-    getNavigationHints: vi.fn(),
-    getFolderBrowse: vi.fn(),
     openRepository: vi.fn(),
     switchBranch: vi.fn(),
     updateGitIdentity: vi.fn(),
     getGitIdentitySshKeys: vi.fn(),
     validateGitIdentitySshKey: vi.fn(),
-    createChildFolder: vi.fn(),
     initFolderRepository: vi.fn(),
     cloneRepositoryIntoFolder: vi.fn(),
   },
@@ -285,14 +282,6 @@ describe('App', () => {
         localChangeCount: 0,
         untrackedChangeCount: 0,
       },
-      keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-      recentItems: [],
-      visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-    })
-    vi.mocked(api.getNavigationHints).mockResolvedValue({
-      keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-      recentItems: [],
-      changedItems: [],
     })
     vi.mocked(api.createFolder).mockResolvedValue({
       ok: true,
@@ -332,19 +321,6 @@ describe('App', () => {
       message: 'Branch switching is not configured for this test.',
     })
     vi.mocked(api.showParentFolder).mockResolvedValue({ ok: true, error: '' })
-    vi.mocked(api.getFolderBrowse).mockResolvedValue({
-      currentPath: '/tmp',
-      parentPath: '/',
-      homePath: '/tmp',
-      roots: [{ name: '/', path: '/' }],
-      entries: [],
-      error: '',
-      isGitRepo: false,
-      canOpen: true,
-      canCreateChild: true,
-      canInitGit: true,
-      canCloneIntoChild: true,
-    })
     vi.mocked(api.openRepository).mockResolvedValue({ ok: true, error: '' })
     vi.mocked(api.completePath).mockResolvedValue({ suggestions: [] })
     vi.mocked(api.updateGitIdentity).mockResolvedValue({
@@ -926,7 +902,7 @@ describe('App', () => {
     expect(api.getFile).toHaveBeenCalledWith('docs/guide.md', 'main', false)
   })
 
-  it('refreshes repository summary and navigation hints after an external file change', async () => {
+  it('refreshes repository summary after an external file change', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=README.md&pathType=file')
     vi.mocked(api.getRepoSummary)
       .mockResolvedValueOnce({
@@ -940,9 +916,6 @@ describe('App', () => {
           localChangeCount: 0,
           untrackedChangeCount: 0,
         },
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
       })
       .mockResolvedValue({
         repoName: 'repo',
@@ -955,29 +928,6 @@ describe('App', () => {
           localChangeCount: 1,
           untrackedChangeCount: 0,
         },
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
-      })
-    vi.mocked(api.getNavigationHints)
-      .mockResolvedValueOnce({
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        changedItems: [],
-      })
-      .mockResolvedValue({
-        keyDocuments: [{ path: 'README.md', label: 'README', category: 'README', reason: 'Repository overview', available: true }],
-        recentItems: [],
-        changedItems: [{
-          path: 'README.md',
-          name: 'README.md',
-          type: 'file',
-          changeState: 'modified',
-          generatedLocalState: 'tracked',
-          sourcePath: '',
-          canOpen: true,
-          reviewHint: 'Modified locally',
-        }],
       })
     vi.mocked(api.getSyncStatus)
       .mockResolvedValueOnce(buildSyncStatus({
@@ -1017,8 +967,6 @@ describe('App', () => {
     await waitFor(() => {
       expect(api.getRepoSummary).toHaveBeenCalledWith('main')
       expect(vi.mocked(api.getRepoSummary).mock.calls.length).toBeGreaterThanOrEqual(2)
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, false)
-      expect(vi.mocked(api.getNavigationHints).mock.calls.length).toBeGreaterThanOrEqual(2)
     })
   })
 
@@ -1515,25 +1463,7 @@ describe('App', () => {
     expect(await screen.findByRole('searchbox', { name: /search query/i })).toBeInTheDocument()
   })
 
-  it('shows root dashboard shortcuts and navigates from key documents', async () => {
-    window.history.replaceState(null, '', '/?branch=main')
-    vi.mocked(api.getReadme).mockResolvedValue({ path: '' })
-    vi.mocked(api.getTree).mockResolvedValue([
-      { name: 'docs', path: 'docs', type: 'dir', localOnly: false },
-    ])
-    renderWithClient()
-
-    expect(await screen.findByRole('region', { name: /repository dashboard/i })).toBeInTheDocument()
-    const keyDocuments = screen.getByRole('region', { name: /key documents/i })
-    expect(keyDocuments).toBeInTheDocument()
-    fireEvent.click(within(keyDocuments).getByRole('button', { name: /README.*Repository overview/i }))
-
-    await waitFor(() => {
-      expect(api.getFile).toHaveBeenCalledWith('README.md', 'main', false)
-    })
-  })
-
-  it('loads repository summary into the header and propagates generated/local visibility state', async () => {
+  it('loads repository summary into the header', async () => {
     vi.mocked(api.getRepoSummary).mockResolvedValue({
       repoName: 'repo',
       branch: 'main',
@@ -1545,20 +1475,12 @@ describe('App', () => {
         localChangeCount: 2,
         untrackedChangeCount: 1,
       },
-      keyDocuments: [],
-      recentItems: [],
-      visibility: { generatedLocalMode: 'hide', hiddenCount: 4 },
     })
 
     renderWithClient()
 
     expect(await screen.findByText(/2 local changes/i)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /repository status summary/i })).not.toBeInTheDocument()
-    await selectTrackedVisibility(/^all$/i)
-
-    await waitFor(() => {
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, true)
-    })
   })
 
   it('updates generated and local visibility in navigation and search state', async () => {
@@ -1577,9 +1499,6 @@ describe('App', () => {
       expect(within(tree).getByText('dist')).toBeInTheDocument()
     })
     expect(within(tree).queryByText('README.md')).not.toBeInTheDocument()
-    await waitFor(() => {
-      expect(api.getNavigationHints).toHaveBeenCalledWith('main', true, true)
-    })
   })
 
   it('falls back to the current repository branch when the saved branch is unavailable', async () => {
@@ -1818,7 +1737,7 @@ describe('App', () => {
     expect(await screen.findByText(/root readme/i)).toBeInTheDocument()
   }, 15000)
 
-  it('opens the picker page in picker mode', async () => {
+  it('opens the starting place as a normal folder when the server has no folder open', async () => {
     vi.mocked(api.getInfo).mockResolvedValueOnce({
       name: '',
       path: '/tmp',
@@ -1833,31 +1752,8 @@ describe('App', () => {
 
     renderWithClient()
 
-    expect(await screen.findByText(/choose what gitlocal should open/i)).toBeInTheDocument()
-  })
-
-  it('toggles the theme from the picker page header', async () => {
-    vi.mocked(api.getInfo).mockResolvedValueOnce({
-      name: '',
-      path: '/tmp',
-      currentBranch: '',
-      isGitRepo: false,
-      pickerMode: true,
-      version: APP_VERSION.version,
-      hasCommits: false,
-      rootEntryCount: 0,
-      gitContext: null,
-    })
-
-    renderWithClient()
-
-    const toggle = await screen.findByRole('switch', { name: /toggle dark theme/i })
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(setItem).toHaveBeenCalledWith('gitlocal-theme', 'dark')
-    })
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp'))
+    expect(api.openRepository).toHaveBeenCalledTimes(1)
   })
 
   it('shows a failure screen with a retry action instead of the app shell when the bootstrap info fetch fails', async () => {
@@ -1884,36 +1780,6 @@ describe('App', () => {
 
     expect(await screen.findByText(/couldn't load this workspace/i)).toBeInTheDocument()
     expect(screen.getByText(/something went wrong while checking the current launch context/i)).toBeInTheDocument()
-  })
-
-  it('does not surface a startup-folder fallback banner while the app is in picker mode', async () => {
-    vi.mocked(api.getInfo).mockResolvedValueOnce({
-      name: '',
-      path: '/tmp',
-      currentBranch: '',
-      isGitRepo: false,
-      pickerMode: true,
-      version: APP_VERSION.version,
-      hasCommits: false,
-      rootEntryCount: 0,
-      gitContext: null,
-    })
-    vi.mocked(api.getStartupFolder).mockResolvedValue({
-      path: '/tmp/Documents',
-      source: 'os-default',
-      exists: true,
-      readable: true,
-      lastUsedPath: '/tmp/gone',
-      fallbackReason: 'Last used folder no longer exists.',
-    })
-
-    renderWithClient()
-
-    expect(await screen.findByText(/choose what gitlocal should open/i)).toBeInTheDocument()
-    // PickerPage.tsx legitimately shows this via its own startupMessage mechanism (US2) — what
-    // this guards against is App.tsx's separate status-banner effect *also* redundantly setting
-    // it, since App.tsx's main shell (where that banner lives) never renders in picker mode.
-    expect(document.querySelector('.status-banner')).not.toBeInTheDocument()
   })
 
   it('shows why the startup folder fell back to a default when the remembered folder is unavailable (US2)', async () => {

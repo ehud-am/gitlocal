@@ -29,9 +29,6 @@ describe('api client viewer usability endpoints', () => {
         localChangeCount: 0,
         untrackedChangeCount: 0,
       },
-      keyDocuments: [],
-      recentItems: [],
-      visibility: { generatedLocalMode: 'hide', hiddenCount: 0 },
     }))
 
     const result = await api.getRepoSummary('main')
@@ -79,20 +76,6 @@ describe('api client viewer usability endpoints', () => {
     await api.getRepoLocation()
 
     expect(fetchMock).toHaveBeenCalledWith('/api/repo/location')
-  })
-
-  it('requests navigation hints with explicit recent and generated/local flags', async () => {
-    fetchMock.mockResolvedValueOnce(mockJsonResponse({
-      keyDocuments: [],
-      recentItems: [],
-      changedItems: [],
-    }))
-
-    await api.getNavigationHints('feature', false, true)
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/repo/navigation-hints?branch=feature&includeRecent=false&includeGeneratedLocal=true',
-    )
   })
 
   it('preserves legacy search params while adding scoped search options', async () => {

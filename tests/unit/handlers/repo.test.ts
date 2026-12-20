@@ -128,7 +128,7 @@ describe('infoHandler', () => {
     }
   })
 
-  it.skipIf(permissionsIgnored)('recovers into picker mode with a clear message on the second consecutive check, tolerating one transient read failure first', async () => {
+  it.skipIf(permissionsIgnored)('recovers into the default folder with a clear message on the second consecutive check, tolerating one transient read failure first', async () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const folder = mkdtempSync(join(tmpdir(), 'gitlocal-info-unreadable-'))
@@ -149,14 +149,15 @@ describe('infoHandler', () => {
       const firstBody = await firstRes.json() as { code: string }
       expect(firstBody.code).toBe('PERMISSION_DENIED')
 
-      // Second consecutive check against the same still-unreadable path: now recovers into
-      // picker mode instead of failing (or faking) forever. The explanation lives in the
+      // Second consecutive check against the same still-unreadable path: now opens the OS
+      // default folder instead of failing (or faking) forever. The explanation lives in the
       // startup-folder resolution snapshot (read via GET /api/startup-folder, same channel
       // every other fallback path in this feature uses), not an inline field on this response.
       const secondRes = await client.api.info.$get()
       expect(secondRes.status).toBe(200)
-      const secondBody = await secondRes.json() as { pickerMode: boolean }
-      expect(secondBody.pickerMode).toBe(true)
+      const secondBody = await secondRes.json() as { pickerMode: boolean; path: string }
+      expect(secondBody.pickerMode).toBe(false)
+      expect(secondBody.path).not.toBe(folder)
 
       const startupRes = await client.api['startup-folder'].$get()
       const startupBody = await startupRes.json() as { source: string; fallbackReason: string }
@@ -394,7 +395,7 @@ describe('repository viewer usability handlers', () => {
     }
   })
 
-  it('returns repository summary with plain-language status and key docs', async () => {
+  it('returns repository summary with plain-language status', async () => {
     const { dir, cleanup } = makeGitRepo()
     try {
       const app = createApp(dir)
@@ -404,14 +405,12 @@ describe('repository viewer usability handlers', () => {
         repoName: string
         branch: string
         statusSummary: { text: string; syncState: string; localChangeCount: number }
-        keyDocuments: Array<{ path: string }>
       }
 
       expect(body.repoName).toBeTruthy()
       expect(body.branch).toBe('main')
       expect(body.statusSummary.text).toContain('no upstream remote configured')
       expect(body.statusSummary.syncState).toBe('local-only')
-      expect(body.keyDocuments).toContainEqual(expect.objectContaining({ path: 'README.md' }))
     } finally {
       cleanup()
     }
@@ -438,27 +437,6 @@ describe('repository viewer usability handlers', () => {
     }
   })
 
-  it('returns navigation hints with key documents and changed items', async () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'README.md'), '# changed')
-      const app = createApp(dir)
-      const res = await app.fetch(new Request('http://localhost/api/repo/navigation-hints'))
-      expect(res.status).toBe(200)
-      const body = await res.json() as {
-        keyDocuments: Array<{ path: string }>
-        recentItems: unknown[]
-        changedItems: Array<{ path: string }>
-      }
-
-      expect(body.keyDocuments).toContainEqual(expect.objectContaining({ path: 'README.md' }))
-      expect(body.recentItems).toEqual([])
-      expect(body.changedItems).toContainEqual(expect.objectContaining({ path: 'README.md' }))
-    } finally {
-      cleanup()
-    }
-  })
-
   it('returns 400 for repo summary when no repository is loaded', async () => {
     const app = createApp('')
     const res = await app.fetch(new Request('http://localhost/api/repo/summary'))
@@ -466,15 +444,12 @@ describe('repository viewer usability handlers', () => {
     expect(await res.json()).toMatchObject({ error: 'No repository loaded' })
   })
 
-  it('returns 400 for changed files and navigation hints when no repository is loaded', async () => {
+  it('returns 400 for changed files when no repository is loaded', async () => {
     const app = createApp('')
     const changesRes = await app.fetch(new Request('http://localhost/api/repo/changes'))
-    const hintsRes = await app.fetch(new Request('http://localhost/api/repo/navigation-hints'))
 
     expect(changesRes.status).toBe(400)
-    expect(hintsRes.status).toBe(400)
     expect(await changesRes.json()).toMatchObject({ error: 'No repository loaded' })
-    expect(await hintsRes.json()).toMatchObject({ error: 'No repository loaded' })
   })
 })
 

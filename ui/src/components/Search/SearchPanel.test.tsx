@@ -100,6 +100,30 @@ function SearchPanelHarness({
 }
 
 describe('SearchPanel', () => {
+  it('searches a plain folder without the branch wording or tracked-files filter', () => {
+    renderWithClient(
+      <SearchPanel
+        branch=""
+        query=""
+        mode="both"
+        caseSensitive={false}
+        rootPath=""
+        contentKinds="all"
+        trackedMode="tracked-only"
+        limit={50}
+        isGitRepo={false}
+        onSearch={vi.fn()}
+        onSelectResult={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Search folder')).toBeInTheDocument()
+    expect(screen.getByText(/in this folder/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/tracked files/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Whole folder' })).toBeInTheDocument()
+  })
+
+
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.getSearchResults).mockResolvedValue({

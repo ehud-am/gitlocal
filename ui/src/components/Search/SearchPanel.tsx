@@ -16,6 +16,8 @@ interface Props {
   trackedMode: SearchTrackedMode
   limit: number
   autoFocus?: boolean
+  /** False in a plain folder: no branch, every file is local, so the tracked-files filter is hidden. */
+  isGitRepo?: boolean
   onSearch: (search: {
     query: string
     mode: SearchMode
@@ -51,6 +53,7 @@ export default function SearchPanel({
   trackedMode,
   limit,
   autoFocus = false,
+  isGitRepo = true,
   onSearch,
   onSelectResult,
   onDismiss,
@@ -138,8 +141,10 @@ export default function SearchPanel({
     <section className={`search-panel${readyForResults ? ' search-panel-active' : ''}`} aria-label="repository search">
       <div className="search-panel-header">
         <div className="search-panel-heading">
-          <p className="search-panel-title">Search repository</p>
-          <p className="search-panel-subtitle">Search file names, file content, or both across the selected branch.</p>
+          <p className="search-panel-title">{isGitRepo ? 'Search repository' : 'Search folder'}</p>
+          <p className="search-panel-subtitle">
+            {isGitRepo ? 'Search file names, file content, or both across the selected branch.' : 'Search file names, file content, or both in this folder.'}
+          </p>
         </div>
         <button type="button" className="search-dismiss" aria-label="Close search" title="Close search" onClick={onDismiss}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -216,7 +221,7 @@ export default function SearchPanel({
                 setDraftRootPath(event.target.value === 'current' ? currentFolderPath : '')
               }}
             >
-              <option value="repo">Whole repository</option>
+              <option value="repo">{isGitRepo ? 'Whole repository' : 'Whole folder'}</option>
               <option value="current">Current folder{currentFolderPath ? `: ${currentFolderPath}` : ''}</option>
             </select>
           </label>
@@ -230,17 +235,19 @@ export default function SearchPanel({
               <option value="markdown">Markdown only</option>
             </select>
           </label>
-          <label>
-            <span>Tracked files</span>
-            <select
-              value={draftTrackedMode}
-              onChange={(event) => setDraftTrackedMode(event.target.value as SearchTrackedMode)}
-            >
-              <option value="tracked-only">Tracked only</option>
-              <option value="include-generated-local">Include generated/local</option>
-              <option value="generated-local-only">Generated/local only</option>
-            </select>
-          </label>
+          {isGitRepo ? (
+            <label>
+              <span>Tracked files</span>
+              <select
+                value={draftTrackedMode}
+                onChange={(event) => setDraftTrackedMode(event.target.value as SearchTrackedMode)}
+              >
+                <option value="tracked-only">Tracked only</option>
+                <option value="include-generated-local">Include generated/local</option>
+                <option value="generated-local-only">Generated/local only</option>
+              </select>
+            </label>
+          ) : null}
           <label>
             <span>Limit</span>
             <select

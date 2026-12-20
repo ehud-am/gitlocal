@@ -15,7 +15,6 @@ import {
   cloneRepositoryInto,
   commitWorkingTreeChanges,
   convertGitRemoteToWebUrl,
-  createChildFolder,
   classifyLocalPath,
   resolveDirectOpenTarget,
   resolveDirectoryOpenTarget,
@@ -40,7 +39,6 @@ import {
   getTrackedPathType,
   getTrackedWorkingTreeFiles,
   nearestExistingRepoPath,
-  nearestExistingTrackedRepoPath,
   readWorkingTreeFile,
   getWorkingTreeChanges,
   getWorkingTreeSyncSummary,
@@ -64,7 +62,6 @@ import {
   listWorkingTreeDirectoryEntries,
   getRepoSshKeyPath,
   classifyGeneratedLocalState,
-  findKeyDocuments,
   buildChangedFileItems,
   summarizeChangedFiles,
   buildRepositoryStatusSummary,
@@ -238,22 +235,6 @@ describe('viewer usability repo helpers', () => {
       expect(classifyGeneratedLocalState(dir, 'node_modules/bundle.js')).toBe('generated')
       expect(classifyGeneratedLocalState(dir, 'missing.txt')).toBe('unknown')
       expect(classifyGeneratedLocalState('', 'README.md')).toBe('unknown')
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('discovers available key repository documents', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      writeFileSync(join(dir, 'AGENTS.md'), 'instructions')
-      mkdirSync(join(dir, 'specs'))
-
-      const docs = findKeyDocuments(dir)
-
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'README.md', category: 'README' }))
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'AGENTS.md', category: 'agent-instructions' }))
-      expect(docs).toContainEqual(expect.objectContaining({ path: 'specs', category: 'specs' }))
     } finally {
       cleanup()
     }
@@ -1219,9 +1200,6 @@ describe('working tree helpers', () => {
       expect(getTrackedPathType(dir, 'docs')).toBe('dir')
       expect(getTrackedPathType(dir, 'docs/guide.md')).toBe('file')
       expect(getTrackedPathType(dir, 'scratch.txt')).toBe('missing')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/guide.md')).toBe('docs/guide.md')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/guide.md/missing')).toBe('docs/guide.md')
-      expect(nearestExistingTrackedRepoPath(dir, 'docs/missing/file.md')).toBe('docs')
     } finally {
       cleanup()
     }
@@ -1229,15 +1207,6 @@ describe('working tree helpers', () => {
 
   it('returns an empty tracked file list for invalid repositories', () => {
     expect(getTrackedWorkingTreeFiles(join(tmpdir(), 'definitely-missing-repo'))).toEqual([])
-  })
-
-  it('returns an empty tracked fallback when no tracked path exists', () => {
-    const { dir, cleanup } = makeGitRepo()
-    try {
-      expect(nearestExistingTrackedRepoPath(dir, 'missing/file.md')).toBe('')
-    } finally {
-      cleanup()
-    }
   })
 
   it('computes editable state and revision tokens for working-tree files only', () => {
@@ -2058,17 +2027,14 @@ describe('working tree helpers', () => {
     }
   })
 
-  it.skipIf(permissionsIgnored)('creates child folders, initializes git repositories, and clones into subfolders', () => {
+  it.skipIf(permissionsIgnored)('initializes git repositories and clones into subfolders', () => {
     const workspace = mkdtempSync(join(tmpdir(), 'gitlocal-setup-'))
     const source = makeGitRepo()
     const readOnlyDir = mkdtempSync(join(tmpdir(), 'gitlocal-readonly-'))
 
     try {
-      const created = createChildFolder(workspace, 'child')
-      expect(created).toBe(join(workspace, 'child'))
-      expect(() => createChildFolder(workspace, 'child')).toThrow(/already exists/i)
-      expect(() => createChildFolder(workspace, '../escape')).toThrow(/path separators/i)
-      expect(() => createChildFolder(join(workspace, 'missing-parent'), 'child')).toThrow(/not available/i)
+      const created = join(workspace, 'child')
+      mkdirSync(created)
 
       expect(initializeGitRepository(created)).toBe(created)
       expect(validateRepo(created)).toBe(true)

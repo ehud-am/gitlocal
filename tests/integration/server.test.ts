@@ -8,7 +8,6 @@ import { platform } from 'node:os'
 import {
   classifyServerError,
   createApp,
-  getPickerPath,
   getRepoPath,
   getStartupOpenTarget,
   resolveOpenTarget,
@@ -218,34 +217,33 @@ describe('Server integration', () => {
     setStartupOpenTarget(null)
   })
 
-  it('falls back to picker mode for blocked native file-open folder requests', () => {
+  it('opens the OS default folder for blocked native file-open folder requests', () => {
     createApp(dir, { initialOpenSource: 'native-file-open' })
 
-    expect(getRepoPath()).toBe('')
     // Converges on the single OS-default location (the home directory, or its own guaranteed
-    // fallback) rather than a cwd-specific fallback — the same location every other startup
-    // failure lands on.
-    expect(getPickerPath()).not.toBe('')
-    expect(existsSync(getPickerPath())).toBe(true)
+    // fallback), opened as a normal folder.
+    expect(getRepoPath()).not.toBe('')
+    expect(getRepoPath()).not.toBe(dir)
+    expect(existsSync(getRepoPath())).toBe(true)
     expect(getStartupOpenTarget()).toMatchObject({
       status: 'blocked',
       selectedPathType: 'none',
     })
   })
 
-  it('falls back to the picker with a safe folder instead of opening a nonexistent workspace path', async () => {
+  it('opens a safe default folder instead of a nonexistent workspace path', async () => {
     const missingPath = join(tmpdir(), `gitlocal-missing-workspace-${process.pid}`)
 
     const app = createApp(missingPath)
 
-    expect(getRepoPath()).toBe('')
-    expect(getPickerPath()).not.toBe('')
-    expect(existsSync(getPickerPath())).toBe(true)
+    expect(getRepoPath()).not.toBe('')
+    expect(existsSync(getRepoPath())).toBe(true)
     expect(getStartupOpenTarget()).toBeNull()
 
     const res = await app.fetch(new Request('http://localhost/api/info'))
-    const body = await res.json() as { pickerMode: boolean }
-    expect(body.pickerMode).toBe(true)
+    const body = await res.json() as { pickerMode: boolean; path: string }
+    expect(body.pickerMode).toBe(false)
+    expect(body.path).toBe(getRepoPath())
 
     const startupRes = await app.fetch(new Request('http://localhost/api/startup-folder'))
     const startupBody = await startupRes.json() as { source: string; fallbackReason: string }
@@ -253,24 +251,10 @@ describe('Server integration', () => {
     expect(startupBody.fallbackReason).toMatch(/no longer exists/i)
   })
 
-  it('keeps repository child classification consistent between parent browse and open', async () => {
+  it('opens a repository child of a plain parent as a repository', async () => {
     const mixed = makeMixedPlainParent()
     try {
       const app = createApp(mixed.parentDir)
-      const browseRes = await app.fetch(new Request(`http://localhost/api/folder/browse?path=${encodeURIComponent(mixed.parentDir)}`))
-      expect(browseRes.status).toBe(200)
-      const browseBody = await browseRes.json() as {
-        entries: Array<{ name: string; isGitRepo: boolean; gitState: string; openMode: string; path: string }>
-      }
-      const repoEntry = browseBody.entries.find((entry) => entry.name === 'app-repo')
-
-      expect(repoEntry).toMatchObject({
-        path: mixed.repoChild,
-        isGitRepo: true,
-        gitState: 'repository-root',
-        openMode: 'repository',
-      })
-
       const openRes = await app.fetch(new Request('http://localhost/api/repo/open', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -280,8 +264,8 @@ describe('Server integration', () => {
       const openBody = await openRes.json() as { ok: boolean; gitState: string; openMode: string; rootPath: string }
 
       expect(openBody.ok).toBe(true)
-      expect(openBody.gitState).toBe(repoEntry?.gitState)
-      expect(openBody.openMode).toBe(repoEntry?.openMode)
+      expect(openBody.gitState).toBe('repository-root')
+      expect(openBody.openMode).toBe('repository')
       expect(realpathSync(openBody.rootPath)).toBe(realpathSync(mixed.repoChild))
     } finally {
       mixed.cleanup()
@@ -292,18 +276,6 @@ describe('Server integration', () => {
     const mixed = makeMixedPlainParent()
     try {
       const app = createApp(mixed.parentDir)
-      const browseRes = await app.fetch(new Request(`http://localhost/api/folder/browse?path=${encodeURIComponent(mixed.parentDir)}`))
-      const browseBody = await browseRes.json() as {
-        entries: Array<{ name: string; isGitRepo: boolean; gitState: string; openMode: string; path: string }>
-      }
-      expect(browseBody.entries).toContainEqual(expect.objectContaining({
-        name: 'empty-repo',
-        path: mixed.emptyRepoChild,
-        isGitRepo: true,
-        gitState: 'repository-root',
-        openMode: 'repository',
-      }))
-
       const openRes = await app.fetch(new Request('http://localhost/api/repo/open', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -374,7 +346,7 @@ describe('Server integration', () => {
     expect(Array.isArray(body)).toBe(true)
   })
 
-  it('GET repo usability API surfaces return summary, changes, and navigation hints', async () => {
+  it('GET repo usability API surfaces return summary and changes', async () => {
     const repo = makeGitRepo()
     try {
       writeFileSync(join(repo.dir, 'README.md'), '# Changed integration test')
@@ -383,22 +355,17 @@ describe('Server integration', () => {
 
       const summaryRes = await app.fetch(new Request('http://localhost/api/repo/summary'))
       const changesRes = await app.fetch(new Request('http://localhost/api/repo/changes?includeGeneratedLocal=true'))
-      const hintsRes = await app.fetch(new Request('http://localhost/api/repo/navigation-hints'))
 
       expect(summaryRes.status).toBe(200)
       expect(changesRes.status).toBe(200)
-      expect(hintsRes.status).toBe(200)
 
       const summary = await summaryRes.json() as { statusSummary: { text: string; localChangeCount: number } }
       const changes = await changesRes.json() as { summary: { total: number }; items: Array<{ path: string }> }
-      const hints = await hintsRes.json() as { keyDocuments: Array<{ path: string }>; changedItems: Array<{ path: string }> }
 
       expect(summary.statusSummary.text).toContain('local changes')
       expect(summary.statusSummary.localChangeCount).toBe(2)
       expect(changes.summary.total).toBe(2)
       expect(changes.items).toContainEqual(expect.objectContaining({ path: 'new-note.md' }))
-      expect(hints.keyDocuments).toContainEqual(expect.objectContaining({ path: 'README.md' }))
-      expect(hints.changedItems).toContainEqual(expect.objectContaining({ path: 'README.md' }))
     } finally {
       repo.cleanup()
     }
@@ -521,15 +488,6 @@ describe('Server integration', () => {
     const app = createApp(dir)
     const res = await app.fetch(new Request('http://localhost/some/spa/route'))
     expect(res.status).toBe(200)
-  })
-
-  it('GET /api/folder/browse returns folder metadata for picker mode', async () => {
-    const app = createApp('')
-    const res = await app.fetch(new Request('http://localhost/api/folder/browse'))
-    expect(res.status).toBe(200)
-    const body = await res.json() as { currentPath: string; entries: unknown[] }
-    expect(body.currentPath).toBe(process.cwd())
-    expect(Array.isArray(body.entries)).toBe(true)
   })
 
   it('GET /api/info opens a non-git startup folder as an active folder root', async () => {
@@ -755,26 +713,18 @@ describe('Server integration', () => {
     }
   })
 
-  it('supports setup bootstrap routes for create-folder, init, and clone', async () => {
+  it('supports setup bootstrap routes for init and clone', async () => {
     const parentDir = mkdtempSync(join(tmpdir(), 'gitlocal-bootstrap-'))
 
     try {
       const app = createApp('')
-
-      const createRes = await app.fetch(new Request('http://localhost/api/folder/create-child', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ parentPath: parentDir, name: 'child' }),
-      }))
-      expect(createRes.status).toBe(200)
-      const createBody = await createRes.json() as { ok: boolean; path: string }
-      expect(createBody.ok).toBe(true)
-      expect(existsSync(createBody.path)).toBe(true)
+      const childPath = join(parentDir, 'child')
+      mkdirSync(childPath)
 
       const initRes = await app.fetch(new Request('http://localhost/api/folder/init-repository', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ path: createBody.path }),
+        body: JSON.stringify({ path: childPath }),
       }))
       expect(initRes.status).toBe(200)
       const initBody = await initRes.json() as { ok: boolean }
@@ -921,15 +871,15 @@ describe('Server integration', () => {
     })
   })
 
-  it.skipIf(permissionsIgnored)('createApp falls back to the picker instead of opening a folder that is unreadable from the start', () => {
+  it.skipIf(permissionsIgnored)('createApp opens the default folder instead of a folder that is unreadable from the start', () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const unreadableDir = mkdtempSync(join(tmpdir(), 'gitlocal-unreadable-'))
     chmodSync(unreadableDir, 0o000)
     try {
       createApp(unreadableDir)
-      expect(getRepoPath()).toBe('')
-      expect(getPickerPath()).not.toBe(unreadableDir)
+      expect(getRepoPath()).not.toBe('')
+      expect(getRepoPath()).not.toBe(unreadableDir)
     } finally {
       chmodSync(unreadableDir, 0o755)
       rmSync(unreadableDir, { recursive: true, force: true })

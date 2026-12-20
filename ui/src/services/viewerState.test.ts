@@ -1,14 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  clearRecentItems,
   currentHistoryIndex,
   pushViewerHistoryEntry,
   clearViewerPath,
   readDefaultReaderPromptPreference,
-  readRecentItems,
-  rememberRecentChangedItems,
   readViewerState,
-  rememberRecentItem,
   resetViewerState,
   writeDefaultReaderPromptPreference,
   writeViewerState,
@@ -26,7 +22,25 @@ describe('viewerState', () => {
       },
       writable: true,
     })
-    clearRecentItems()
+  })
+
+  it('remembers view options across launches when the URL does not carry them', () => {
+    writeViewerState({ hideDotfiles: true, sidebarCollapsed: true, generatedLocalVisibility: 'show' })
+    window.history.replaceState(null, '', '/')
+    expect(readViewerState()).toMatchObject({ hideDotfiles: true, sidebarCollapsed: true, generatedLocalVisibility: 'show' })
+    window.history.replaceState(null, '', '/?generatedLocalVisibility=only')
+    expect(readViewerState().generatedLocalVisibility).toBe('only')
+    window.localStorage.setItem('gitlocal:view-settings', '{not json')
+    window.history.replaceState(null, '', '/')
+    expect(readViewerState()).toMatchObject({ hideDotfiles: false, sidebarCollapsed: false, generatedLocalVisibility: 'hide' })
+  })
+
+  it('keeps working when storage refuses writes', () => {
+    Object.defineProperty(window, 'localStorage', {
+      value: { getItem: () => null, setItem: () => { throw new Error('quota') }, removeItem: () => undefined },
+      writable: true,
+    })
+    expect(writeViewerState({ hideDotfiles: true }).hideDotfiles).toBe(true)
   })
 
   it('reads empty defaults from the URL', () => {
@@ -191,38 +205,6 @@ describe('viewerState', () => {
     })
   })
 
-  it('persists and de-duplicates recent items in local storage', () => {
-    rememberRecentItem({ path: 'README.md', type: 'file', label: 'README.md', available: true })
-    rememberRecentItem({ path: 'docs', type: 'folder', label: 'docs', available: true })
-    rememberRecentItem({ path: 'README.md', type: 'file', label: 'README', available: true })
-
-    const items = readRecentItems()
-    expect(items).toHaveLength(2)
-    expect(items[0]).toMatchObject({ path: 'README.md', label: 'README', type: 'file' })
-    expect(items[1]).toMatchObject({ path: 'docs', type: 'folder' })
-    expect(items[0].lastViewedAt).toBeTruthy()
-  })
-
-  it('prunes recent items to the latest 40 entries and can clear them', () => {
-    for (let index = 0; index < 42; index += 1) {
-      rememberRecentItem({ path: `docs/${index}.md`, type: 'file', label: `${index}.md`, available: true })
-    }
-
-    expect(readRecentItems()).toHaveLength(40)
-    expect(readRecentItems()[0].path).toBe('docs/41.md')
-
-    clearRecentItems()
-    expect(readRecentItems()).toEqual([])
-  })
-
-  it('keeps the same path from different open folders as separate recent items', () => {
-    rememberRecentItem({ root: '/a', path: 'README.md', type: 'file', label: 'README.md', available: true })
-    rememberRecentItem({ root: '/b', path: 'README.md', type: 'file', label: 'README.md', available: true })
-    rememberRecentItem({ root: '/a', path: 'README.md', type: 'file', label: 'README.md', available: true })
-
-    expect(readRecentItems().map((item) => item.root)).toEqual(['/a', '/b'])
-  })
-
   it('tags history entries with their position and keeps it when the URL is rewritten', () => {
     window.history.replaceState(null, '', '/')
     expect(currentHistoryIndex()).toBe(0)
@@ -230,18 +212,6 @@ describe('viewerState', () => {
     writeViewerState({ path: 'docs', pathType: 'dir' })
     expect(currentHistoryIndex()).toBe(1)
     expect(window.location.search).toContain('path=docs')
-  })
-
-  it('persists recently changed items without losing viewed item metadata', () => {
-    rememberRecentItem({ path: 'README.md', type: 'file', label: 'README', available: true })
-    const items = rememberRecentChangedItems([
-      { path: 'docs/guide.md', type: 'file', label: 'guide.md', available: true, lastChangedAt: '2026-06-11T12:00:00.000Z' },
-      { path: 'README.md', type: 'file', label: 'README.md', available: true, lastChangedAt: '2026-06-11T12:01:00.000Z' },
-    ])
-
-    expect(items[0]).toMatchObject({ path: 'README.md', lastChangedAt: '2026-06-11T12:01:00.000Z' })
-    expect(items[1]).toMatchObject({ path: 'docs/guide.md', lastChangedAt: '2026-06-11T12:00:00.000Z' })
-    expect(readRecentItems()).toHaveLength(2)
   })
 
   it('persists the default Markdown reader prompt decision', () => {
