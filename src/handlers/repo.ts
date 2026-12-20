@@ -6,24 +6,13 @@ import {
   listSshPrivateKeys,
   validateSshPrivateKeyPath,
 } from '../git/identity-settings.js'
-import {
-  classifyLocalPath,
-  getAppVersion,
-  getBranches,
-  buildChangedFileItems,
-  buildRepositoryStatusSummary,
-  getCurrentBranch,
-  getGitContext,
-  getInfo,
-  findReadme,
-  resolveDirectOpenTarget,
-  resolveDirectoryOpenTarget,
-  resolveRepoPath,
-  summarizeChangedFiles,
-  setRepoGitIdentity,
-  switchBranch,
-  validateRepo,
-} from '../git/repo.js'
+import { switchBranch } from '../git/branch-switch.js'
+import { getGitContext, setRepoGitIdentity } from '../git/context.js'
+import { getCurrentBranch } from '../git/git-run.js'
+import { getBranches, getInfo, findReadme } from '../git/info.js'
+import { classifyLocalPath, resolveDirectOpenTarget, resolveDirectoryOpenTarget, resolveRepoPath, validateRepo } from '../git/paths.js'
+import { buildChangedFileItems, buildRepositoryStatusSummary, summarizeChangedFiles } from '../git/status.js'
+import { getAppVersion } from '../git/version.js'
 import { getStartupFolderResolution, getStartupOpenTarget, setPickerPath, setRepoPath, setStartupFolderResolution } from '../server.js'
 import {
   buildSafeFallbackResolution,

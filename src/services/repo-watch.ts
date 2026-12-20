@@ -1,15 +1,7 @@
-import {
-  getCurrentBranchAsync,
-  getPathSyncState,
-  buildChangedFileItems,
-  getPathType,
-  getWorkingTreeSyncSummary,
-  getWorkingTreeRevision,
-  isWorkingTreeBranch,
-  nearestExistingRepoPath,
-  summarizeChangedFiles,
-  withGitOutputCache,
-} from '../git/repo.js'
+import { getCurrentBranchAsync, isWorkingTreeBranch, withGitOutputCache } from '../git/git-run.js'
+import { getPathType } from '../git/paths.js'
+import { getPathSyncState, buildChangedFileItems, getWorkingTreeSyncSummary, getWorkingTreeRevision, summarizeChangedFiles } from '../git/status.js'
+import { nearestExistingRepoPath } from '../git/working-tree.js'
 import type { BackgroundChangeNotice, ChangedFilesSummary, SyncStatus } from '../types.js'
 
 export function emptyChangedFilesSummary(): ChangedFilesSummary {

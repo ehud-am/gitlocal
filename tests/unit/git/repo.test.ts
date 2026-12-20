@@ -10,63 +10,14 @@ import {
   resolveSshPath,
   validateSshPrivateKeyPath,
 } from '../../../src/git/identity-settings.js'
-import {
-  applyFileSyncStates,
-  cloneRepositoryInto,
-  commitWorkingTreeChanges,
-  convertGitRemoteToWebUrl,
-  classifyLocalPath,
-  resolveDirectOpenTarget,
-  resolveDirectoryOpenTarget,
-  spawnGit,
-  validateRepo,
-  getInfo,
-  getPathSyncState,
-  getGitRemoteContext,
-  getGitUserIdentity,
-  getRepoSyncState,
-  setRepoGitIdentity,
-  hasCommits,
-  getBrowseableRootEntryCount,
-  getBranches,
-  getCommits,
-  findReadme,
-  detectFileType,
-  getCurrentBranch,
-  isWorkingTreeBranch,
-  getWorkingTreeRevision,
-  getPathType,
-  getTrackedPathType,
-  getTrackedWorkingTreeFiles,
-  nearestExistingRepoPath,
-  readWorkingTreeFile,
-  getWorkingTreeChanges,
-  getWorkingTreeSyncSummary,
-  normalizeRepoRelativePath,
-  syncCurrentBranchWithRemote,
-  isPathInsideRepo,
-  resolveSafeRepoPath,
-  isIgnoredPath,
-  getEditableState,
-  getFileRevisionToken,
-  initializeGitRepository,
-  switchBranch,
-  writeWorkingTreeTextFile,
-  deleteWorkingTreeFile,
-  validateRepoChildFolderName,
-  resolveWorkingTreeFolderParent,
-  resolveWorkingTreeSubfolder,
-  createWorkingTreeFolder,
-  countWorkingTreeFolderImpact,
-  deleteWorkingTreeFolder,
-  listWorkingTreeDirectoryEntries,
-  getRepoSshKeyPath,
-  classifyGeneratedLocalState,
-  buildChangedFileItems,
-  summarizeChangedFiles,
-  buildRepositoryStatusSummary,
-  withGitOutputCache,
-} from '../../../src/git/repo.js'
+import { switchBranch } from '../../../src/git/branch-switch.js'
+import { convertGitRemoteToWebUrl, getGitRemoteContext, getGitUserIdentity, setRepoGitIdentity, getRepoSshKeyPath } from '../../../src/git/context.js'
+import { detectFileType } from '../../../src/git/file-type.js'
+import { spawnGit, hasCommits, getCurrentBranch, isWorkingTreeBranch, withGitOutputCache } from '../../../src/git/git-run.js'
+import { getInfo, getBrowseableRootEntryCount, getBranches, findReadme } from '../../../src/git/info.js'
+import { classifyLocalPath, resolveDirectOpenTarget, resolveDirectoryOpenTarget, validateRepo, getPathType, normalizeRepoRelativePath, isPathInsideRepo, resolveSafeRepoPath } from '../../../src/git/paths.js'
+import { applyFileSyncStates, getPathSyncState, getRepoSyncState, getWorkingTreeRevision, getTrackedPathType, getTrackedWorkingTreeFiles, getWorkingTreeChanges, getWorkingTreeSyncSummary, classifyGeneratedLocalState, buildChangedFileItems, summarizeChangedFiles, buildRepositoryStatusSummary } from '../../../src/git/status.js'
+import { cloneRepositoryInto, nearestExistingRepoPath, readWorkingTreeFile, isIgnoredPath, getEditableState, getFileRevisionToken, initializeGitRepository, writeWorkingTreeTextFile, deleteWorkingTreeFile, validateRepoChildFolderName, resolveWorkingTreeFolderParent, resolveWorkingTreeSubfolder, createWorkingTreeFolder, countWorkingTreeFolderImpact, deleteWorkingTreeFolder, listWorkingTreeDirectoryEntries } from '../../../src/git/working-tree.js'
 import { permissionsIgnored } from '../../support/permissions.js'
 
 afterEach(() => {
@@ -749,7 +700,7 @@ describe('classifyLocalPath', () => {
 
       // Regression guard: must throw (so the global onError handler can classify it),
       // never reclassify the failure into a normal-looking result (e.g. 'missing' or a substituted path).
-      const { classifyLocalPath: classifyLocalPathWithMockedRealpath } = await import('../../../src/git/repo.js?realpath-race')
+      const { classifyLocalPath: classifyLocalPathWithMockedRealpath } = await import('../../../src/git/paths.js?realpath-race')
       expect(() => classifyLocalPathWithMockedRealpath(dir)).toThrow(
         expect.objectContaining({ code: 'ENOENT' }),
       )
@@ -888,7 +839,7 @@ describe('getAppVersion', () => {
       }
     })
 
-    const { getAppVersion } = await import('../../../src/git/repo.js?version-fallback-second')
+    const { getAppVersion } = await import('../../../src/git/version.js?version-fallback-second')
     expect(getAppVersion()).toBe('9.9.9')
     expect(readFileSyncMock).toHaveBeenCalledTimes(2)
   })
@@ -907,7 +858,7 @@ describe('getAppVersion', () => {
       }
     })
 
-    const { getAppVersion } = await import('../../../src/git/repo.js?version-fallback-none')
+    const { getAppVersion } = await import('../../../src/git/version.js?version-fallback-none')
     expect(getAppVersion()).toBe('0.0.0')
   })
 })
@@ -1395,7 +1346,7 @@ describe('working tree helpers', () => {
         }
       })
 
-      const { getRepoSyncState: getRepoSyncStateWithMock } = await import('../../../src/git/repo.js?sync-state-rev-list-failure')
+      const { getRepoSyncState: getRepoSyncStateWithMock } = await import('../../../src/git/status.js?sync-state-rev-list-failure')
       expect(getRepoSyncStateWithMock(repo.dir)).toEqual({
         mode: 'unavailable',
         aheadCount: 0,

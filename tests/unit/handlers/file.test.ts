@@ -84,7 +84,7 @@ describe('treeHandler', () => {
   })
 
   it('adds size and modification time to working-tree entries, and skips entries that vanish', async () => {
-    const { withEntryStats } = await import('../../../src/git/repo.js')
+    const { withEntryStats } = await import('../../../src/git/working-tree.js')
     const nodes = withEntryStats(dir, [
       { name: 'README.md', path: 'README.md', type: 'file', localOnly: false },
       { name: 'src', path: 'src', type: 'dir', localOnly: false },

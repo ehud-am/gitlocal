@@ -19,6 +19,7 @@
 - Status messages clear after 8 seconds.
 - macOS: GitLocal no longer triggers the "install the command line developer tools" dialog when git comes from Homebrew. It uses the git on `PATH` or in `/opt/homebrew/bin` / `/usr/local/bin`, and Apple's `/usr/bin/git` only when the developer tools are installed. `GITLOCAL_GIT` selects a specific git binary. Without any git, folders open without git features.
 - Going up from a repository root selects the repository folder in the parent, as Finder does.
+- Internal: the 1,843-line `src/git/repo.ts` is split by concern into `git-run`, `paths`, `info`, `context`, `status`, `branch-switch`, `working-tree`, `file-type` and `version` modules, with no import cycles and no behavior change.
 - Removed: the repository dashboard (key documents, recent files, recently changed; the folder list, README and changes chip cover these), the folder picker page, and the commit, sync, commit-list, navigation-hints, folder-browse and create-child API routes, the repository-boundary dialog, and three unused UI dependencies.
 
 ## 0.20.1 - Unreleased

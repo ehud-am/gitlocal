@@ -1,6 +1,6 @@
 import { dirname } from 'node:path'
 import type { Context } from 'hono'
-import { classifyLocalPath, resolveSafeRepoPath } from '../git/repo.js'
+import { classifyLocalPath, resolveSafeRepoPath } from '../git/paths.js'
 import { sessionManager } from '../terminal/session-manager.js'
 import type { CreateTerminalSessionRequest, TerminalContextType, TerminalUnavailableResponse } from '../terminal/types.js'
 

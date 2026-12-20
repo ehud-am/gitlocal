@@ -1,21 +1,10 @@
 import type { Context } from 'hono'
 import { spawnSync } from 'node:child_process'
-import {
-  applyFileSyncStates,
-  deleteWorkingTreeFile,
-  detectFileType,
-  isInlineEditableType,
-  getEditableState,
-  getFileRevisionToken,
-  getPathType,
-  isWorkingTreeBranch,
-  normalizeRepoRelativePath,
-  readWorkingTreeFile,
-  resolveCurrentBranch,
-  validateRepo,
-  withEntryStats,
-  writeWorkingTreeTextFile,
-} from '../git/repo.js'
+import { detectFileType } from '../git/file-type.js'
+import { isWorkingTreeBranch } from '../git/git-run.js'
+import { getPathType, normalizeRepoRelativePath, resolveCurrentBranch, validateRepo } from '../git/paths.js'
+import { applyFileSyncStates } from '../git/status.js'
+import { deleteWorkingTreeFile, isInlineEditableType, getEditableState, getFileRevisionToken, readWorkingTreeFile, withEntryStats, writeWorkingTreeTextFile } from '../git/working-tree.js'
 import { listDir, listWorkingTreeDir } from '../git/tree.js'
 import { blockedMutationResponse } from './mutation-response.js'
 import type {
