@@ -2,7 +2,7 @@ import { accessSync, constants, existsSync, mkdirSync, readFileSync, readdirSync
 import { dirname, join, parse as parsePath, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { configFilePath } from './config-dir.js'
-import { classifyLocalPath } from '../git/repo.js'
+import { classifyLocalPath } from '../git/paths.js'
 import type {
   DefaultReaderPreference,
   DefaultReaderPreferenceStatus,

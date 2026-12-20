@@ -306,7 +306,16 @@ gitlocal/
 │   ├── cli.ts           — entry point: arg parsing, server start, browser/app-mode launch
 │   ├── server.ts        — Hono app, route registration, static serving + SPA fallback
 │   ├── git/
-│   │   ├── repo.ts      — repo metadata, branch helpers, deferred git context, README lookup, repository-local identity, and file sync state
+│   │   ├── git-binary.ts — which git executable to run (never the macOS /usr/bin/git stub)
+│   │   ├── git-run.ts   — running git (cached reads), current branch, commit check
+│   │   ├── paths.ts     — path classification (repository root/inside/outside), open targets, safe path resolution
+│   │   ├── info.ts      — repository info, branches, README lookup
+│   │   ├── context.ts   — remotes, web URL, repository-local identity
+│   │   ├── status.ts    — working-tree changes, sync state, changed-file review
+│   │   ├── branch-switch.ts — branch switching (worktrees, discard, remote branches)
+│   │   ├── working-tree.ts — reading, writing and listing files and folders; git init and clone
+│   │   ├── file-type.ts — file type and language detection
+│   │   ├── version.ts   — app version from package.json
 │   │   ├── identity-settings.ts — SSH private key path expansion, discovery, and validation
 │   │   └── tree.ts      — listDir (git ls-tree wrapper, sorted dirs-first)
 │   ├── services/

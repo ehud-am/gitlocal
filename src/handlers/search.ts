@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
-import { spawnGit, isWorkingTreeBranch, validateRepo } from '../git/repo.js'
+import { spawnGit, isWorkingTreeBranch } from '../git/git-run.js'
+import { validateRepo } from '../git/paths.js'
 import { searchWorkingTreeScoped } from '../git/tree.js'
 import type { SearchContentKind, SearchMode, SearchResponse, SearchResult, SearchScope, SearchTrackedMode } from '../types.js'
 

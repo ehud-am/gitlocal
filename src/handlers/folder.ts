@@ -1,18 +1,8 @@
 import type { Context } from 'hono'
 import { isAbsolute } from 'node:path'
-import {
-  cloneRepositoryInto,
-  countWorkingTreeFolderImpact,
-  createWorkingTreeFolder,
-  deleteWorkingTreeFolder,
-  getRepoParentPath,
-  initializeGitRepository,
-  isWorkingTreeBranch,
-  listWorkingTreeDirectoryEntries,
-  normalizeRepoRelativePath,
-  resolveCurrentBranch,
-  withEntryStats,
-} from '../git/repo.js'
+import { isWorkingTreeBranch } from '../git/git-run.js'
+import { normalizeRepoRelativePath, resolveCurrentBranch } from '../git/paths.js'
+import { cloneRepositoryInto, countWorkingTreeFolderImpact, createWorkingTreeFolder, deleteWorkingTreeFolder, getRepoParentPath, initializeGitRepository, listWorkingTreeDirectoryEntries, withEntryStats } from '../git/working-tree.js'
 import { rememberStartupFolder } from '../services/startup-preferences.js'
 import { blockedMutationResponse } from './mutation-response.js'
 import type {

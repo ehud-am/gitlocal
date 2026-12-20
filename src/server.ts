@@ -56,7 +56,7 @@ import {
   ttsVoicesHandler,
   updateReadAloudPreferenceHandler,
 } from './handlers/tts.js'
-import { classifyLocalPath, resolveDirectOpenTarget, resolveDirectoryOpenTarget } from './git/repo.js'
+import { classifyLocalPath, resolveDirectOpenTarget, resolveDirectoryOpenTarget } from './git/paths.js'
 import { buildSafeFallbackResolution, isReadableDirectory, resolveOsDefaultLocation, resolveStartupFolder } from './services/startup-preferences.js'
 import type { StartupFolderResolution, StartupOpenSource, StartupOpenTarget } from './types.js'
 

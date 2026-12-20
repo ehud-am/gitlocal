@@ -7,8 +7,8 @@ function filesystemError(): NodeJS.ErrnoException {
   return Object.assign(new Error('disk is read-only'), { code: 'EROFS' })
 }
 
-vi.mock('../../../src/git/repo.js', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../../src/git/repo.js')>(),
+vi.mock('../../../src/git/working-tree.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/git/working-tree.js')>(),
   createWorkingTreeFolder: vi.fn(() => { throw filesystemError() }),
   initializeGitRepository: vi.fn(() => { throw filesystemError() }),
   cloneRepositoryInto: vi.fn(() => { throw filesystemError() }),

@@ -2,14 +2,9 @@ import { statSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { GeneratedLocalVisibility, SearchResult, SearchScope, TreeNode } from '../types.js'
-import {
-  classifyGeneratedLocalState,
-  getTrackedPathType,
-  getTrackedWorkingTreeFiles,
-  listWorkingTreeDirectoryEntries,
-  normalizeRepoRelativePath,
-  resolveSafeRepoPath,
-} from './repo.js'
+import { normalizeRepoRelativePath, resolveSafeRepoPath } from './paths.js'
+import { classifyGeneratedLocalState, getTrackedPathType, getTrackedWorkingTreeFiles } from './status.js'
+import { listWorkingTreeDirectoryEntries } from './working-tree.js'
 import { gitExecutable } from './git-binary.js'
 
 function runLsTree(repoPath: string, args: string[]): string {
