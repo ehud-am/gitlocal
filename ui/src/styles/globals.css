@@ -480,7 +480,6 @@ pre {
   color: var(--muted-foreground);
   font-size: 0.75rem;
   font-style: italic;
-  opacity: 0.8;
 }
 
 .html-viewer {
@@ -1043,17 +1042,27 @@ pre {
     padding-inline: 0.75rem;
   }
 
-  .app-header .repo-name {
+  /* Narrow windows and high zoom: drop the name and let the toolbar wrap, so every button stays
+     reachable (WCAG 1.4.10). */
+  .app-header {
+    height: auto;
+    min-height: 3rem;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+    padding-block: 0.25rem;
+  }
+
+  .app-header .logo {
     display: none;
   }
 
-  .app-header .ml-auto {
-    gap: 0.4rem;
+  /* The path bar gets its own line instead of being squeezed to nothing by the git chips. */
+  .repo-context-row {
+    flex-wrap: wrap;
   }
 
-  .app-header .ml-auto > label,
-  .app-header .ml-auto > button {
-    padding-inline: 0.6rem;
+  .repo-context-row > .path-bar {
+    flex-basis: 100%;
   }
 
   .app-body {
@@ -2337,6 +2346,11 @@ pre {
   background: var(--muted);
   color: var(--foreground);
   outline: none;
+}
+
+/* The list scrolls horizontally, which would clip an outer outline. */
+.path-bar-link:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
 }
 
 .path-bar-current {

@@ -251,6 +251,8 @@ export const TerminalPanel = memo(forwardRef<TerminalPanelHandle, TerminalPanelP
           className={`overflow-hidden ${effectiveDockPosition === 'left' ? 'order-first' : ''}`}
           style={{ width: '0px' }}
           data-testid="terminal-panel-empty"
+        role="region"
+        aria-label="Terminal"
         />
       )
     }
@@ -390,6 +392,8 @@ export const TerminalPanel = memo(forwardRef<TerminalPanelHandle, TerminalPanelP
           : { height: panel.state.visible ? `${height}px` : 'auto' }
       }
       data-testid="terminal-panel"
+      role="region"
+      aria-label="Terminal"
     >
       {showChrome && (effectiveDockPosition === 'bottom' || effectiveDockPosition === 'right') && resizeHandle}
       {panelBody}

@@ -280,6 +280,13 @@ export default function FileTree({
         if (parentPath) focusPath(parentPath)
         break
       }
+      case 'Home':
+      case 'End': {
+        event.preventDefault()
+        const target = event.key === 'Home' ? order[0] : order[order.length - 1]
+        if (target) focusPath(target)
+        break
+      }
       case 'Enter':
       case ' ': {
         event.preventDefault()

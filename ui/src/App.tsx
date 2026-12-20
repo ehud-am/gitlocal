@@ -1398,6 +1398,12 @@ export default function App() {
     }
   }
 
+  // The window title names what is open, so browser tabs and screen readers can tell windows apart.
+  const titleLocation = selectedPath ? selectedPath.split('/').pop() : info?.name
+  useEffect(() => {
+    document.title = titleLocation ? `${titleLocation} - GitLocal` : 'GitLocal'
+  }, [titleLocation])
+
   if (isLoading) {
     return <ErrorScreen title="Loading repository..." description="GitLocal is checking the current launch context." />
   }
@@ -1666,11 +1672,14 @@ export default function App() {
                 </div>
               </div>
             ) : null}
-            {statusMessage ? (
-              <div className="status-banner border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--accent)_45%,var(--background))] px-4 py-2 text-sm text-[var(--foreground)]" role="status">
-                {statusMessage}
-              </div>
-            ) : null}
+            {/* The live region stays in the page so screen readers announce each new message. */}
+            <div role="status">
+              {statusMessage ? (
+                <div className="status-banner border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--accent)_45%,var(--background))] px-4 py-2 text-sm text-[var(--foreground)]">
+                  {statusMessage}
+                </div>
+              ) : null}
+            </div>
 
             <div className="viewer-stage flex min-h-0 flex-1 flex-col gap-2 p-2">
               <RepoContextHeader

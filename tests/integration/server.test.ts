@@ -85,6 +85,19 @@ describe('Server integration', () => {
     expect(body.rootEntryCount).toBeGreaterThan(0)
   })
 
+  it('refuses API requests from other web pages and rebound host names', async () => {
+    const app = createApp(dir)
+    const crossSite = await app.fetch(new Request('http://localhost/api/folder', {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example', 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ parentPath: '', name: 'cross-site' }),
+    }))
+    expect(crossSite.status).toBe(403)
+    expect(existsSync(join(dir, 'cross-site'))).toBe(false)
+    expect((await app.fetch(new Request('http://localhost/api/info', { headers: { Host: 'evil.example:4417' } }))).status).toBe(403)
+    expect((await app.fetch(new Request('http://localhost/api/info', { headers: { Host: '127.0.0.1:4417', Origin: 'http://127.0.0.1:4417' } }))).status).toBe(200)
+  })
+
   it('serves a clear fallback when the built UI entrypoint is unavailable', async () => {
     const indexPath = new URL('../../ui/dist/index.html', import.meta.url)
     const backupPath = new URL(`../../ui/dist/index.html.${process.pid}.bak`, import.meta.url)

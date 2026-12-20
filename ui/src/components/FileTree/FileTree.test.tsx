@@ -552,6 +552,24 @@ describe('FileTree', () => {
     })
   })
 
+  it('moves to the first and last row with Home and End, and names Git repositories for screen readers', async () => {
+    mockedApi.getTree.mockResolvedValue([
+      { name: 'app', path: 'app', type: 'dir', localOnly: false, gitRepository: true },
+      { name: 'notes', path: 'notes', type: 'dir', localOnly: false },
+      { name: 'README.md', path: 'README.md', type: 'file', localOnly: false },
+    ])
+
+    renderWithClient(<FileTree {...defaultProps} />)
+
+    const appItem = await screen.findByRole('treeitem', { name: 'app, Git repository' })
+    const readmeItem = screen.getByRole('treeitem', { name: 'README.md' })
+    appItem.focus()
+    fireEvent.keyDown(appItem, { key: 'End' })
+    await waitFor(() => expect(readmeItem).toHaveFocus())
+    fireEvent.keyDown(readmeItem, { key: 'Home' })
+    await waitFor(() => expect(appItem).toHaveFocus())
+  })
+
   it('supports roving tabindex with ArrowDown/ArrowUp keyboard navigation', async () => {
     mockedApi.getTree.mockResolvedValue([
       { name: 'src', path: 'src', type: 'dir', localOnly: false },

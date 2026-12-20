@@ -117,7 +117,7 @@ export default function RepoContextHeader({
   // below gets the height back, and the details stay one click away.
   return (
     <section className="repo-context-header rounded-md border border-[var(--border)] bg-[var(--card)] shadow-sm" aria-label={isGitRepo ? 'Repository' : 'Folder'}>
-      <div className="flex min-h-10 items-center gap-2 px-2 py-1">
+      <div className="repo-context-row flex min-h-10 items-center gap-2 px-2 py-1">
         <h1 className="sr-only">{info?.name || (isGitRepo ? 'Repository' : 'Folder')}</h1>
         <PathBar
           rootPath={info?.path ?? ''}
