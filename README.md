@@ -190,7 +190,7 @@ node dist/cli.js .
 # Open a specific repository
 node dist/cli.js ~/projects/my-app
 
-# Open the folder picker
+# Open the last folder you used (or your home folder)
 node dist/cli.js
 ```
 
@@ -312,18 +312,16 @@ gitlocal/
 │   └── handlers/
 │       ├── repo.ts      — /api/info, /api/readme, /api/branches, /api/repo/open, and git-specific repo actions
 │       ├── file.ts      — /api/tree and /api/file
-│       ├── folder.ts    — /api/folder browsing, setup, create, and delete actions
+│       ├── folder.ts    — /api/folder create, delete, git init and clone actions
 │       ├── sync.ts      — /api/sync
 │       └── search.ts    — /api/search
 └── ui/src/
-    ├── App.tsx                      — layout, repo sync polling, deferred git context, dialogs, README auto-load, picker mode
+    ├── App.tsx                      — layout, navigation and history, repo sync polling, README auto-load
     ├── components/
     │   ├── FileTree/                — lazy expand/collapse tree
-    │   ├── Breadcrumb/              — path navigation
     │   ├── ContentPanel/            — Markdown, code, image, binary rendering, and local file editing
     │   ├── ContentTabs/             — file tab strip above the content panel
-    │   ├── RepoContext/             — branch switcher, sync summary, repo metadata, and identity editing
-    │   └── Picker/                  — PickerPage table browser with setup actions
+    │   └── RepoContext/             — path bar, branch switcher, sync summary, and identity editing
     └── services/api.ts              — typed fetch wrappers for all endpoints
 ```
 
@@ -350,7 +348,7 @@ All endpoints are served under `/api/`:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/info` | Active root metadata (name, branch, isGitRepo, pickerMode) |
+| `GET /api/info` | Active root metadata (name, branch, isGitRepo) |
 | `GET /api/git/context` | Deferred git identity and selected remote context for the active repository |
 | `GET /api/readme` | Detects and returns the README filename for the current repo |
 | `GET /api/branches` | List of branches with `isCurrent` flag |
@@ -370,11 +368,9 @@ All endpoints are served under `/api/`:
 | `GET /api/folder/delete-preview?path=` | Preview recursive folder deletion impact before confirmation |
 | `DELETE /api/folder` | Delete a subfolder after exact typed-name confirmation and preview-impact validation |
 | `GET /api/sync?path=&branch=` | Working-tree and upstream sync summary for the current path and branch |
-| `GET /api/folder/browse?path=` | Folder-picker directory listing with files, folders, and git-repo detection |
-| `POST /api/repo/open` | Open a local folder or repository root from the picker UI (body: `{"path":"..."}`) |
-| `POST /api/folder/create-child` | Create a child folder from the picker setup flow |
-| `POST /api/folder/init-repository` | Initialize git in the selected picker folder |
-| `POST /api/folder/clone-repository` | Clone a repository into a child folder from the picker |
+| `POST /api/repo/open` | Open a local folder or repository root (body: `{"path":"..."}`) |
+| `POST /api/folder/init-repository` | Initialize git in a folder |
+| `POST /api/folder/clone-repository` | Clone a repository into a child folder |
 | `POST /api/repo/parent-folder` | Leave the current repository view and browse its parent folder |
 
 ---

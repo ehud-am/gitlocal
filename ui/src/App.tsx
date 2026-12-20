@@ -248,7 +248,8 @@ export default function App() {
   const lastRevisionRef = useRef('')
   const nativeRefreshPendingRef = useRef(false)
   const startupOpenTargetAppliedRef = useRef('')
-  const startupFolderFallbackAppliedRef = useRef(false)
+  // The last fallback explanation shown; a folder that disappears mid-session brings a new one.
+  const shownFolderFallbackRef = useRef('')
   const terminalPanelRef = useRef<TerminalPanelHandle>(null)
   const { dockPosition, setDockPosition, effectiveDockPosition } = useTerminalPanelPreference()
 
@@ -263,8 +264,9 @@ export default function App() {
   })
 
   const { data: startupFolderResponse } = useQuery({
-    queryKey: ['startup-folder'],
+    queryKey: ['startup-folder', baseInfo?.path ?? ''],
     queryFn: api.getStartupFolder,
+    enabled: Boolean(baseInfo),
   })
 
   const { data: gitContext } = useQuery({
@@ -891,11 +893,10 @@ export default function App() {
   }, [applyAcceptedOpenTarget, applyOpenFailure, info, invalidateWorkspaceQueries, startupOpenTargetFetched, startupOpenTargetResponse])
 
   useEffect(() => {
-    if (startupFolderFallbackAppliedRef.current) return
     if (!info || info.pickerMode) return
     const fallbackReason = startupFolderResponse?.fallbackReason
-    if (!fallbackReason) return
-    startupFolderFallbackAppliedRef.current = true
+    if (!fallbackReason || fallbackReason === shownFolderFallbackRef.current) return
+    shownFolderFallbackRef.current = fallbackReason
     setStatusMessage(fallbackReason)
   }, [info, startupFolderResponse])
 
