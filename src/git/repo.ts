@@ -27,6 +27,7 @@ import type {
 import {
   validateSshPrivateKeyPath,
 } from './identity-settings.js'
+import { gitExecutable } from './git-binary.js'
 
 interface WorkingTreeChangeSummary {
   trackedPaths: string[]
@@ -95,7 +96,7 @@ function runGit(repoPath: string, args: string[]): GitRunResult {
   const key = gitCacheKey(repoPath, args)
   const cached = activeGitOutputCache?.get(key)
   if (cached) return cached
-  const result = spawnSync('git', args, { cwd: repoPath, encoding: 'utf-8' })
+  const result = spawnSync(gitExecutable(), args, { cwd: repoPath, encoding: 'utf-8' })
   const captured: GitRunResult = {
     status: result.status ?? 1,
     stdout: result.stdout ?? '',
@@ -110,7 +111,7 @@ function runGitAsync(repoPath: string, args: string[]): Promise<GitRunResult> {
   return new Promise((resolvePromise) => {
     // GIT_OPTIONAL_LOCKS=0: a background `git status` must not take index.lock and make a git
     // command the user runs in the terminal at the same moment fail (VS Code does the same).
-    const child = spawn('git', args, { cwd: repoPath, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })
+    const child = spawn(gitExecutable(), args, { cwd: repoPath, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })
     const stdout: Buffer[] = []
     const stderr: Buffer[] = []
     child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk))
@@ -512,7 +513,7 @@ export function resolveCurrentBranch(repoPath: string, requestedBranch?: string 
 }
 
 export function hasCommits(repoPath: string): boolean {
-  const result = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], {
+  const result = spawnSync(gitExecutable(), ['rev-parse', '--verify', 'HEAD'], {
     cwd: repoPath,
     stdio: 'ignore',
   })
@@ -1604,7 +1605,7 @@ export function isIgnoredPath(repoPath: string, filePath: string): boolean {
   if (!validateRepo(repoPath)) return false
   const normalized = normalizeRepoRelativePath(filePath)
   if (!normalized) return false
-  const result = spawnSync('git', ['check-ignore', '-q', normalized], { cwd: repoPath })
+  const result = spawnSync(gitExecutable(), ['check-ignore', '-q', normalized], { cwd: repoPath })
   return result.status === 0
 }
 
@@ -1613,7 +1614,7 @@ function getIgnoredPathSet(repoPath: string, paths: string[]): Set<string> {
   if (normalizedPaths.length === 0) return new Set()
 
   // `-z` on both ends: without it git C-quotes output paths with non-ASCII or special characters.
-  const result = spawnSync('git', ['check-ignore', '-z', '--stdin'], {
+  const result = spawnSync(gitExecutable(), ['check-ignore', '-z', '--stdin'], {
     cwd: repoPath,
     input: normalizedPaths.join('\0'),
     encoding: 'utf-8',

@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server'
 import type { Server } from 'node:http'
 import { CLI_COMMANDS_HINT, attachCliCommands } from './cli-commands.js'
+import { NO_GIT, gitExecutable } from './git/git-binary.js'
 import { classifyLocalPath, getAppVersion, validateRepo } from './git/repo.js'
 import { createApp, getRepoPath, getStartupOpenTarget } from './server.js'
 import { choosePort, preferredPort } from './services/port.js'
@@ -98,6 +99,9 @@ async function main(): Promise<void> {
       console.log(`Serving current repository: ${launchPath}`)
     } else {
       console.log(`No folder specified — opening: ${launchPath}`)
+    }
+    if (gitExecutable() === NO_GIT) {
+      console.log('Git was not found, so folders open without git features. Install git (for example `brew install git`) or set GITLOCAL_GIT to its path.')
     }
     if (process.stdin.isTTY) {
       console.log(CLI_COMMANDS_HINT)

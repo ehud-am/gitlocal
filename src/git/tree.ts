@@ -10,9 +10,10 @@ import {
   normalizeRepoRelativePath,
   resolveSafeRepoPath,
 } from './repo.js'
+import { gitExecutable } from './git-binary.js'
 
 function runLsTree(repoPath: string, args: string[]): string {
-  const result = spawnSync('git', ['ls-tree', ...args], { cwd: repoPath, encoding: 'utf-8' })
+  const result = spawnSync(gitExecutable(), ['ls-tree', ...args], { cwd: repoPath, encoding: 'utf-8' })
   if (result.status !== 0) return ''
   /* v8 ignore next */
   return result.stdout?.trim() ?? ''
