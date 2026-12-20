@@ -17,6 +17,7 @@ import {
   FolderDeleteDialog,
   GitIdentityDialog,
 } from './components/AppDialogs'
+import { useFolderDeleteDialog } from './hooks/useFolderDeleteDialog'
 import { useGitIdentityDialog } from './hooks/useGitIdentityDialog'
 import { Button } from './components/ui/button'
 import { BackIcon, ForwardIcon, GitHubIcon, GlobeIcon, GoToPathIcon, ParentFolderIcon, PanelToggleIcon, RefreshIcon, SpeakerIcon, TerminalIcon, ThemeIcon, ViewOptionsIcon } from './components/ui/icons'
@@ -56,7 +57,6 @@ import type {
   ChangedFilesResponse,
   DefaultReaderPreference,
   FileSyncState,
-  FolderOperationResult,
   GeneratedLocalVisibility,
   LocalActionResponse,
   NativeAppCommandEvent,
@@ -225,10 +225,6 @@ export default function App() {
   const [branchSwitchCommitMessage, setBranchSwitchCommitMessage] = useState('')
   const [branchSwitchPending, setBranchSwitchPending] = useState(false)
   const [branchSwitchError, setBranchSwitchError] = useState('')
-  const [folderDeletePreview, setFolderDeletePreview] = useState<FolderOperationResult | null>(null)
-  const [folderDeleteConfirmationName, setFolderDeleteConfirmationName] = useState('')
-  const [folderDeletePending, setFolderDeletePending] = useState(false)
-  const [folderDeleteError, setFolderDeleteError] = useState('')
   const [changedFiles, setChangedFiles] = useState<ChangedFilesResponse | null>(null)
   const [treeRefreshToken, setTreeRefreshToken] = useState(0)
   const [nativeFindToken, setNativeFindToken] = useState(0)
@@ -1215,58 +1211,17 @@ export default function App() {
     await queryClient.invalidateQueries({ queryKey: ['sync'] })
   }
 
-  async function openFolderDeleteDialog(path: string): Promise<void> {
-    if (!confirmDiscardChanges()) return
-    setFolderDeletePending(true)
-    setFolderDeleteError('')
-    setFolderDeleteConfirmationName('')
-    try {
-      const preview = await api.getFolderDeletePreview(path)
-      setFolderDeletePreview(preview)
-    } catch (error) {
-      setStatusMessage(getErrorMessage(error, 'Could not inspect the folder before deletion.'))
-    } finally {
-      setFolderDeletePending(false)
-    }
-  }
-
-  function closeFolderDeleteDialog(): void {
-    if (folderDeletePending) return
-    setFolderDeletePreview(null)
-    setFolderDeleteConfirmationName('')
-    setFolderDeleteError('')
-  }
-
-  async function submitFolderDelete(): Promise<void> {
-    if (!folderDeletePreview) return
-    setFolderDeletePending(true)
-    setFolderDeleteError('')
-    try {
-      const result = await api.deleteFolder({
-        path: folderDeletePreview.path,
-        confirmationName: folderDeleteConfirmationName,
-        previewFileCount: folderDeletePreview.fileCount ?? 0,
-        previewFolderCount: folderDeletePreview.folderCount ?? 0,
-        previewImpactToken: folderDeletePreview.impactToken ?? '',
-      })
-      const deletedFolderPath = folderDeletePreview.path
-      setFileTabs((tabs) => closeTabsUnder(tabs, deletedFolderPath))
-      setFolderDeletePreview(null)
-      setFolderDeleteConfirmationName('')
-      setHasUnsavedChanges(false)
-      setSelectedPath(result.parentPath)
-      setSelectedPathType(result.parentPath ? 'dir' : 'none')
-      setSelectedPathLocalOnly(false)
-      setShowRaw(false)
-      setStatusMessage(result.message)
-      setTreeRefreshToken((value) => value + 1)
-      await invalidateQueryKeys(queryClient, ['tree', 'file', 'readme', 'directory-readme', 'sync'])
-    } catch (error) {
-      setFolderDeleteError(getErrorMessage(error, 'Could not delete the folder.'))
-    } finally {
-      setFolderDeletePending(false)
-    }
-  }
+  const folderDelete = useFolderDeleteDialog(setStatusMessage, async (deletedFolderPath, result) => {
+    setFileTabs((tabs) => closeTabsUnder(tabs, deletedFolderPath))
+    setHasUnsavedChanges(false)
+    setSelectedPath(result.parentPath)
+    setSelectedPathType(result.parentPath ? 'dir' : 'none')
+    setSelectedPathLocalOnly(false)
+    setShowRaw(false)
+    setStatusMessage(result.message)
+    setTreeRefreshToken((value) => value + 1)
+    await invalidateQueryKeys(queryClient, ['tree', 'file', 'readme', 'directory-readme', 'sync'])
+  })
 
   function resetBranchSwitchDialog(): void {
     setBranchSwitchState(null)
@@ -1798,7 +1753,9 @@ export default function App() {
                     onDirtyChange={setHasUnsavedChanges}
                     onMutationComplete={(event) => { void handleMutationComplete(event) }}
                     onCreateFolderComplete={(event) => { void handleMutationComplete(event) }}
-                    onDeleteFolder={(path) => { void openFolderDeleteDialog(path) }}
+                    onDeleteFolder={(path) => {
+                      if (confirmDiscardChanges()) void folderDelete.open(path)
+                    }}
                     onInitGit={(path) => { void handleInitGitHere(path) }}
                     onCloneInto={(path) => { void handleCloneIntoHere(path) }}
                     onOpenParent={repoLocation?.atFilesystemRoot ? undefined : handleNavigateParent}
@@ -1839,23 +1796,7 @@ export default function App() {
 
       <GitIdentityDialog {...gitIdentity.dialogProps} />
 
-      <FolderDeleteDialog
-        open={Boolean(folderDeletePreview)}
-        pending={folderDeletePending}
-        error={folderDeleteError}
-        path={folderDeletePreview?.path ?? ''}
-        name={folderDeletePreview?.name ?? ''}
-        fileCount={folderDeletePreview?.fileCount ?? 0}
-        folderCount={folderDeletePreview?.folderCount ?? 0}
-        message={folderDeletePreview?.message ?? ''}
-        confirmationName={folderDeleteConfirmationName}
-        onOpenChange={(open) => {
-          if (!open) closeFolderDeleteDialog()
-        }}
-        onConfirmationNameChange={setFolderDeleteConfirmationName}
-        onCancel={closeFolderDeleteDialog}
-        onDelete={() => { void submitFolderDelete() }}
-      />
+      <FolderDeleteDialog {...folderDelete.dialogProps} />
     </>
   )
 }

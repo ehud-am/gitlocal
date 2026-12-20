@@ -52,6 +52,7 @@ export default defineConfig({
         'src/hooks/useTerminalPanel.ts',
         'src/hooks/useTerminalPanelPreference.ts',
         'src/hooks/useGitIdentityDialog.ts',
+        'src/hooks/useFolderDeleteDialog.ts',
         'src/components/GoToPath/**/*.tsx',
         'src/components/ContentPanel/JSONViewer.tsx',
         'src/lib/file-tabs.ts',
