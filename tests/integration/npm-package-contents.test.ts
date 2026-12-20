@@ -27,6 +27,10 @@ describe('npm package contents', () => {
     expect(existsSync(resolve(root, 'packaging/npm/use-npm-readme.mjs'))).toBe(true)
     expect(packageJson.scripts?.prepack).toBe('node packaging/npm/use-npm-readme.mjs prepack')
     expect(packageJson.scripts?.postpack).toBe('node packaging/npm/use-npm-readme.mjs postpack')
+    // npm 11.16+ warns about, and npm 12 skips, install scripts that the user has not allowed.
+    for (const hook of ['preinstall', 'install', 'postinstall']) {
+      expect(packageJson.scripts?.[hook]).toBeUndefined()
+    }
     expect(npmReadme).toContain('npm install -g gitlocal')
     expect(npmReadme).toContain('npx gitlocal')
     expect(npmReadme).toContain('https://github.com/ehud-am/gitlocal#readme')

@@ -27,6 +27,8 @@ npm install -g gitlocal
 gitlocal .
 ```
 
+npm 11.16 and later list `node-pty` (the integrated terminal's native module) under "install scripts not yet covered by allowScripts". On macOS and Windows the terminal works without that script, so the warning can be ignored. On Linux, node-pty has no prebuilt binary and its script compiles one (needs `make`, a C++ compiler and Python), so install with `npm install -g gitlocal --allow-scripts=node-pty`, or the terminal panel won't open.
+
 `gitlocal .` opens the current folder; pass any path (`gitlocal ~/projects/my-app`) to open a different one, or run `gitlocal` with no argument to reopen the last used folder. GitLocal starts a local server, opens your default browser, and prints the local URL — keep that terminal window open while you use it.
 
 While it runs, type `o` (or `open`) and Enter to open the browser again, `s` (`status`) to print the version, URL, open folder and uptime, or `q` (`quit`) to stop GitLocal. Ctrl+C also stops it.

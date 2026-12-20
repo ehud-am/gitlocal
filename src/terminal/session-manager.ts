@@ -35,10 +35,28 @@ export type PtyFactory = (options: SpawnPtyOptions) => Promise<PtyLike>
 // cannot bundle it (it's marked --external in package.json), and a static import would force
 // every consumer of this module — including unit tests that inject a fake PtyFactory — to load
 // the native binary. The dynamic import here confines that requirement to real PTY spawns only.
+// Thrown when the node-pty native binding can't be loaded. npm 12 skips dependency install
+// scripts unless they are allowed, so on a platform without a node-pty prebuild (Linux) the
+// binding is never compiled; the message tells the user how to allow node-pty's build.
+export class PtyLoadError extends Error {
+  constructor(cause: unknown) {
+    super(`node-pty could not be loaded: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    this.name = 'PtyLoadError'
+  }
+}
+
+export const PTY_LOAD_FAILURE_MESSAGE =
+  "The terminal's native module (node-pty) could not load. Reinstall with its build step allowed: npm install -g gitlocal --allow-scripts=node-pty"
+
 /* v8 ignore start -- native node-pty binary is not loadable in unit tests by design; only exercised via a real shell in integration tests */
 let spawnHelperChecked = false
 const spawnRealPty: PtyFactory = async ({ shell, args, cwd, cols, rows }) => {
-  const nodePty = await import('node-pty')
+  let nodePty: typeof import('node-pty')
+  try {
+    nodePty = await import('node-pty')
+  } catch (error) {
+    throw new PtyLoadError(error)
+  }
   if (!spawnHelperChecked) {
     spawnHelperChecked = true
     try {
@@ -204,7 +222,8 @@ export function createSessionManager(ptyFactory: PtyFactory, shellLaunch: ShellL
     } catch (error) {
       sessions.delete(session.id)
       console.error('Failed to spawn terminal PTY:', error)
-      return { ok: false, error: 'pty_unavailable', message: 'Failed to start a terminal session on this platform.' }
+      const message = error instanceof PtyLoadError ? PTY_LOAD_FAILURE_MESSAGE : 'Failed to start a terminal session on this platform.'
+      return { ok: false, error: 'pty_unavailable', message }
     }
 
     session.pty = pty

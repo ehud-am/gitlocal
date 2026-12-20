@@ -3,9 +3,9 @@ import { join } from 'node:path'
 
 // node-pty starts every macOS shell through a small `spawn-helper` executable. The 1.1.0
 // package tarball ships the prebuilt darwin helpers without the execute bit (mode 0644), so
-// posix_spawn fails ("posix_spawnp failed") and no terminal can start. GitLocal's postinstall
-// used to repair this only by rebuilding node-pty from source, which needs a C++ toolchain and
-// is skipped entirely when install scripts don't run. Restoring the execute bit is enough.
+// posix_spawn fails ("posix_spawnp failed") and no terminal can start. Restoring the execute
+// bit at runtime is enough; GitLocal has no install script (npm 12 skips dependency install
+// scripts unless the user allows them, so an install-time repair can't be relied on).
 export function spawnHelperCandidates(packageDir: string, platform: NodeJS.Platform, arch: string): string[] {
   if (platform === 'win32') return []
   return [
