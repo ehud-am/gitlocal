@@ -221,7 +221,7 @@ export default function SearchPanel({
                 setDraftRootPath(event.target.value === 'current' ? currentFolderPath : '')
               }}
             >
-              <option value="repo">Whole repository</option>
+              <option value="repo">{isGitRepo ? 'Whole repository' : 'Whole folder'}</option>
               <option value="current">Current folder{currentFolderPath ? `: ${currentFolderPath}` : ''}</option>
             </select>
           </label>

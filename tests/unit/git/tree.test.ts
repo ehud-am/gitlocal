@@ -211,7 +211,7 @@ describe('working tree tree helpers', () => {
       trackedMode: 'tracked-only',
       caseSensitive: true,
       limit: 50,
-    })).toContainEqual(expect.objectContaining({ path: 'README.md', scopeLabel: 'Repository' }))
+    })).toContainEqual(expect.objectContaining({ path: 'README.md', scopeLabel: 'Whole folder' }))
 
     expect(searchWorkingTreeScoped(dir, 'readme', {
       rootPath: '',

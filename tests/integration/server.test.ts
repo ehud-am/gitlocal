@@ -8,7 +8,6 @@ import { platform } from 'node:os'
 import {
   classifyServerError,
   createApp,
-  getPickerPath,
   getRepoPath,
   getStartupOpenTarget,
   resolveOpenTarget,
@@ -872,15 +871,15 @@ describe('Server integration', () => {
     })
   })
 
-  it.skipIf(permissionsIgnored)('createApp falls back to the picker instead of opening a folder that is unreadable from the start', () => {
+  it.skipIf(permissionsIgnored)('createApp opens the default folder instead of a folder that is unreadable from the start', () => {
     if (platform() === 'win32') return // chmod-based permission denial is not meaningful on Windows
 
     const unreadableDir = mkdtempSync(join(tmpdir(), 'gitlocal-unreadable-'))
     chmodSync(unreadableDir, 0o000)
     try {
       createApp(unreadableDir)
-      expect(getRepoPath()).toBe('')
-      expect(getPickerPath()).not.toBe(unreadableDir)
+      expect(getRepoPath()).not.toBe('')
+      expect(getRepoPath()).not.toBe(unreadableDir)
     } finally {
       chmodSync(unreadableDir, 0o755)
       rmSync(unreadableDir, { recursive: true, force: true })

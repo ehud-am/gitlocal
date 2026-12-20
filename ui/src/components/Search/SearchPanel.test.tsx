@@ -120,6 +120,7 @@ describe('SearchPanel', () => {
     expect(screen.getByText('Search folder')).toBeInTheDocument()
     expect(screen.getByText(/in this folder/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/tracked files/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Whole folder' })).toBeInTheDocument()
   })
 
 

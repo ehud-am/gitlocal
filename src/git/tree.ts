@@ -124,7 +124,7 @@ export function searchWorkingTreeScoped(repoPath: string, query: string, scope: 
         matchType: 'name',
         localOnly: entry.localOnly,
         generatedLocalState,
-        scopeLabel: normalizedRoot ? `Inside ${normalizedRoot}` : 'Repository',
+        scopeLabel: normalizedRoot ? `Inside ${normalizedRoot}` : 'Whole folder',
       })
     }
   }
