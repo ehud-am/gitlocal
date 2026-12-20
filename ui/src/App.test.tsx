@@ -539,6 +539,33 @@ describe('App', () => {
     expect(await screen.findByText('Parent folder unavailable.')).toBeInTheDocument()
   })
 
+  it('selects the repository folder after going up from the repository root', async () => {
+    vi.mocked(api.getReadme).mockResolvedValue({ path: '' })
+    vi.mocked(api.showParentFolder).mockResolvedValueOnce({
+      ok: true,
+      error: '',
+      path: '/tmp',
+      rootPath: '/tmp',
+      selectedPath: '',
+      selectedPathType: 'none',
+      openMode: 'folder',
+      gitState: 'outside-repository',
+    })
+
+    renderWithClient()
+    const parentFolderButtons = await screen.findAllByRole('button', { name: 'Parent Folder' })
+    vi.mocked(api.getInfo).mockResolvedValue({ ...buildInfo(''), name: 'tmp', path: '/tmp', isGitRepo: false, hasCommits: false, gitContext: null })
+    vi.mocked(api.getTree).mockResolvedValue([
+      { name: 'other', path: 'other', type: 'dir', localOnly: false },
+      { name: 'repo', path: 'repo', type: 'dir', localOnly: false },
+    ])
+    fireEvent.click(parentFolderButtons[0])
+
+    const repoRow = await screen.findByRole('row', { name: 'Open folder repo' })
+    await waitFor(() => expect(repoRow).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.getByRole('row', { name: 'Open folder other' })).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('opens the enclosing folder from Ctrl+Up, and ignores it while typing', async () => {
     window.history.replaceState(null, '', '/?branch=main&path=docs&pathType=dir')
 

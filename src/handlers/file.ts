@@ -23,6 +23,7 @@ import type {
   ManualFileMutationRequest,
   ManualFileOperationResult,
 } from '../types.js'
+import { gitExecutable } from '../git/git-binary.js'
 
 type Variables = { repoPath: string }
 
@@ -88,7 +89,7 @@ export async function fileHandler(c: Context<{ Variables: Variables }>): Promise
   const rawBytes = !isGitRepo || isWorkingTreeBranch(repoPath, branch)
     ? readWorkingTreeFile(repoPath, path)
     : (() => {
-        const result = spawnSync('git', ['cat-file', 'blob', `${branch}:${path}`], {
+        const result = spawnSync(gitExecutable(), ['cat-file', 'blob', `${branch}:${path}`], {
           cwd: repoPath,
           encoding: 'buffer',
         })

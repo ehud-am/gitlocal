@@ -16,6 +16,8 @@
 - View options (hidden files, Tracked/All/Local, collapsed sidebar) are remembered between launches.
 - When the folder to open is missing or unreadable, GitLocal opens your home folder in the normal folder view and says why, instead of showing a separate folder picker page.
 - Status messages clear after 8 seconds.
+- macOS: GitLocal no longer triggers the "install the command line developer tools" dialog when git comes from Homebrew. It uses the git on `PATH` or in `/opt/homebrew/bin` / `/usr/local/bin`, and Apple's `/usr/bin/git` only when the developer tools are installed. `GITLOCAL_GIT` selects a specific git binary. Without any git, folders open without git features.
+- Going up from a repository root selects the repository folder in the parent, as Finder does.
 - Removed: the repository dashboard (key documents, recent files, recently changed; the folder list, README and changes chip cover these), the folder picker page, and the commit, sync, commit-list, navigation-hints, folder-browse and create-child API routes, the repository-boundary dialog, and three unused UI dependencies.
 
 ## 0.20.1 - Unreleased
