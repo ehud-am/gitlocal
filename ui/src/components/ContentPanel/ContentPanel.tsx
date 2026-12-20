@@ -84,6 +84,8 @@ interface Props {
   // The folder list's ".." row. Same action as the toolbar's Parent Folder button; left out when
   // there is no parent (filesystem root).
   onOpenParent?: () => void
+  /** A row to select once, e.g. the repository folder you just left by going up. */
+  revealRow?: { path: string }
   placeholder?: string
   emptyStateTitle?: string
   emptyStateDetail?: string
@@ -212,6 +214,7 @@ export default function ContentPanel({
   onInitGit,
   onCloneInto,
   onOpenParent,
+  revealRow,
   placeholder,
   emptyStateTitle,
   emptyStateDetail,
@@ -247,6 +250,9 @@ export default function ContentPanel({
       ? `${prefix}${previous.slice(prefix.length).split('/')[0]}`
       : '')
   }, [selectedPath, selectedPathType])
+  useEffect(() => {
+    if (revealRow) setActiveRowPath(revealRow.path)
+  }, [revealRow])
   const fileFindInputRef = useRef<HTMLInputElement | null>(null)
   const panelRootRef = useRef<HTMLDivElement | null>(null)
   const selectionRootRef = useRef<HTMLElement | null>(null)

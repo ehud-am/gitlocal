@@ -221,6 +221,7 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState('')
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [goToPathOpen, setGoToPathOpen] = useState(false)
+  const [revealRow, setRevealRow] = useState<{ path: string }>()
   const [branchSwitchState, setBranchSwitchState] = useState<BranchSwitchDialogState | null>(null)
   const [branchSwitchCommitMessage, setBranchSwitchCommitMessage] = useState('')
   const [branchSwitchPending, setBranchSwitchPending] = useState(false)
@@ -1054,10 +1055,17 @@ export default function App() {
   }
 
   async function handleBrowseParentFolder() {
+    const previousRoot = info?.path ?? ''
     const result = await api.showParentFolder()
     if (result.ok && result.rootPath) {
       // The parent opens in this same view: as a plain folder, or as the repository it is in.
       await applyLocalOpenResponse(result, true)
+      // As in Finder, the folder you came from is selected in the parent.
+      const root = result.rootPath.replace(/[\\/]+$/, '')
+      const boundary = previousRoot.charAt(root.length)
+      if (previousRoot.startsWith(root) && (boundary === '/' || boundary === '\\')) {
+        setRevealRow({ path: previousRoot.slice(root.length + 1).split(/[\\/]+/).join('/') })
+      }
       return
     }
     // No readable parent: the server fell back to its default location in the folder picker.
@@ -1760,6 +1768,7 @@ export default function App() {
                     onInitGit={(path) => { void handleInitGitHere(path) }}
                     onCloneInto={(path) => { void handleCloneIntoHere(path) }}
                     onOpenParent={repoLocation?.atFilesystemRoot ? undefined : handleNavigateParent}
+                    revealRow={revealRow}
                     emptyStateTitle={emptyStateTitle}
                     emptyStateDetail={emptyStateDetail}
                     emptyStateActions={emptyStateActions}
