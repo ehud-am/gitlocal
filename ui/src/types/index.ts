@@ -191,6 +191,8 @@ export interface ViewerState {
   searchCaseSensitive: boolean
   // Open file tabs in the main view, in strip order (spec 049). Absent means no tabs.
   tabs?: string[]
+  // Absolute folder the sidebar is rooted at, when it differs from repoPath (an ancestor of it).
+  sidebarRoot?: string
 }
 
 export interface ApiError {

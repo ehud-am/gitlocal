@@ -136,6 +136,10 @@ export const api = {
     return request(`/api/tree${buildQuery(params)}`)
   },
 
+  /** Any folder by absolute path, without git state; entry paths are the entry names. */
+  listFolder: (path: string): Promise<TreeNode[]> =>
+    request(`/api/folder/list${buildQuery(new URLSearchParams({ path }))}`),
+
   getFile: (path: string, branch?: string, raw?: boolean): Promise<FileContent> => {
     const params = new URLSearchParams({ path })
     if (branch) params.set('branch', branch)

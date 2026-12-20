@@ -57,6 +57,7 @@ export default defineConfig({
         'src/components/ContentPanel/JSONViewer.tsx',
         'src/lib/file-tabs.ts',
         'src/lib/go-to-path.ts',
+        'src/lib/sidebar-root.ts',
         'src/lib/sync.ts',
         'src/components/ReadAloud/*.{ts,tsx}',
         'src/services/readAloudApi.ts',

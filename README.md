@@ -366,6 +366,7 @@ All endpoints are served under `/api/`:
 | `POST /api/file` | Create a new file in the current folder root or repository working tree |
 | `PUT /api/file` | Update an existing file using its revision token, returning a conflict if the file changed on disk |
 | `DELETE /api/file` | Delete an existing file using its revision token |
+| `GET /api/folder/list?path=` | List any folder by absolute path (sidebar entries outside the open folder) |
 | `POST /api/folder` | Create a direct child folder in the current folder root or repository working tree |
 | `GET /api/folder/delete-preview?path=` | Preview recursive folder deletion impact before confirmation |
 | `DELETE /api/folder` | Delete a subfolder after exact typed-name confirmation and preview-impact validation |

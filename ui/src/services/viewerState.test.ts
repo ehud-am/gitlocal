@@ -51,6 +51,7 @@ describe('viewerState', () => {
       pathType: 'none',
       raw: false,
       sidebarCollapsed: false,
+      sidebarRoot: '',
       hideDotfiles: false,
       generatedLocalVisibility: 'hide',
       searchRootPath: '',
@@ -73,6 +74,7 @@ describe('viewerState', () => {
       pathType: 'file',
       raw: true,
       sidebarCollapsed: true,
+      sidebarRoot: '',
       hideDotfiles: true,
       generatedLocalVisibility: 'show',
       searchRootPath: 'docs/specs',
@@ -93,6 +95,7 @@ describe('viewerState', () => {
       pathType: 'file',
       raw: true,
       sidebarCollapsed: true,
+      sidebarRoot: '',
       hideDotfiles: true,
       generatedLocalVisibility: 'show',
       searchRootPath: 'docs/specs',
@@ -131,6 +134,7 @@ describe('viewerState', () => {
       pathType: 'dir',
       raw: false,
       sidebarCollapsed: false,
+      sidebarRoot: '',
       hideDotfiles: false,
       generatedLocalVisibility: 'hide',
       searchRootPath: '',
@@ -152,6 +156,13 @@ describe('viewerState', () => {
     expect(window.location.search).toBe('?tab=docs%2Fx.md&tab=y.md')
     writeViewerState({ branch: 'main' })
     expect(readViewerState().tabs).toEqual(['docs/x.md', 'y.md'])
+  })
+
+  it('keeps the sidebar root in the URL only when it differs from the open folder', () => {
+    writeViewerState({ repoPath: '/demo/repoA', sidebarRoot: '/demo' })
+    expect(readViewerState().sidebarRoot).toBe('/demo')
+    writeViewerState({ repoPath: '/demo', sidebarRoot: '/demo' })
+    expect(readViewerState().sidebarRoot).toBe('')
   })
 
   it('caps restored file tabs at 50 (049)', () => {

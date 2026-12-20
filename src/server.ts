@@ -32,6 +32,7 @@ import {
   folderCloneRepositoryHandler,
   createFolderHandler,
   folderDeletePreviewHandler,
+  folderListHandler,
   folderInitRepositoryHandler,
   deleteFolderHandler,
 } from './handlers/folder.js'
@@ -335,6 +336,7 @@ export function createApp(initialRepoPath: string, options: CreateAppOptions = {
   app.delete('/api/file', deleteFileHandler)
   app.post('/api/folder', createFolderHandler)
   app.get('/api/folder/delete-preview', folderDeletePreviewHandler)
+  app.get('/api/folder/list', folderListHandler)
   app.delete('/api/folder', deleteFolderHandler)
   app.post('/api/folder/init-repository', folderInitRepositoryHandler)
   app.post('/api/folder/clone-repository', folderCloneRepositoryHandler)

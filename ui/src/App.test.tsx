@@ -28,6 +28,7 @@ vi.mock('./services/api', () => ({
     getSyncStatus: vi.fn(),
     showParentFolder: vi.fn(),
     getTree: vi.fn(),
+    listFolder: vi.fn(),
     getBranches: vi.fn(),
     getFile: vi.fn(),
     createFile: vi.fn(),
@@ -564,6 +565,25 @@ describe('App', () => {
     const repoRow = await screen.findByRole('row', { name: 'Open folder repo' })
     await waitFor(() => expect(repoRow).toHaveAttribute('aria-selected', 'true'))
     expect(screen.getByRole('row', { name: 'Open folder other' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('keeps the sidebar at the outer folder inside a nested repository, and opens outside folders from it', async () => {
+    window.history.replaceState(null, '', '/?repoPath=%2Ftmp%2Frepo&sidebarRoot=%2Ftmp')
+    vi.mocked(api.listFolder).mockResolvedValue([
+      { name: 'other', path: '/tmp/other', type: 'dir', localOnly: false },
+      { name: 'repo', path: '/tmp/repo', type: 'dir', localOnly: false },
+    ])
+    vi.mocked(api.openRepository).mockResolvedValue({ ok: true, error: '', rootPath: '/tmp/other', selectedPath: '', selectedPathType: 'none' })
+
+    renderWithClient()
+
+    const tree = await screen.findByRole('tree', { name: 'Repository files' })
+    expect(await within(tree).findByText('other')).toBeInTheDocument()
+    expect(api.listFolder).toHaveBeenCalledWith('/tmp')
+    expect(within(tree).getByRole('treeitem', { name: /repo/ })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(within(tree).getByText('other'))
+    await waitFor(() => expect(api.openRepository).toHaveBeenCalledWith('/tmp/other'))
   })
 
   it('opens the enclosing folder from Ctrl+Up, and ignores it while typing', async () => {
