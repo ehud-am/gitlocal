@@ -51,6 +51,7 @@ export default defineConfig({
         'src/components/TerminalPanel/terminal-connection.ts',
         'src/hooks/useTerminalPanel.ts',
         'src/hooks/useTerminalPanelPreference.ts',
+        'src/hooks/useGitIdentityDialog.ts',
         'src/components/GoToPath/**/*.tsx',
         'src/components/ContentPanel/JSONViewer.tsx',
         'src/lib/file-tabs.ts',

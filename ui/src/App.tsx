@@ -17,6 +17,7 @@ import {
   FolderDeleteDialog,
   GitIdentityDialog,
 } from './components/AppDialogs'
+import { useGitIdentityDialog } from './hooks/useGitIdentityDialog'
 import { Button } from './components/ui/button'
 import { BackIcon, ForwardIcon, GitHubIcon, GlobeIcon, GoToPathIcon, ParentFolderIcon, PanelToggleIcon, RefreshIcon, SpeakerIcon, TerminalIcon, ThemeIcon, ViewOptionsIcon } from './components/ui/icons'
 import {
@@ -57,7 +58,6 @@ import type {
   FileSyncState,
   FolderOperationResult,
   GeneratedLocalVisibility,
-  GitUserIdentity,
   LocalActionResponse,
   NativeAppCommandEvent,
   NativeAppOutboundCommand,
@@ -70,7 +70,6 @@ import type {
   SearchPresentation,
   SearchResult,
   SearchTrackedMode,
-  SshKeyCandidate,
   StartupOpenTarget,
   ViewerPathType,
   ViewerState,
@@ -226,15 +225,6 @@ export default function App() {
   const [branchSwitchCommitMessage, setBranchSwitchCommitMessage] = useState('')
   const [branchSwitchPending, setBranchSwitchPending] = useState(false)
   const [branchSwitchError, setBranchSwitchError] = useState('')
-  const [gitIdentityDialogOpen, setGitIdentityDialogOpen] = useState(false)
-  const [gitIdentityName, setGitIdentityName] = useState('')
-  const [gitIdentityEmail, setGitIdentityEmail] = useState('')
-  const [gitIdentitySshKeyPath, setGitIdentitySshKeyPath] = useState('')
-  const [gitIdentitySshKeys, setGitIdentitySshKeys] = useState<SshKeyCandidate[]>([])
-  const [gitIdentitySshKeysMessage, setGitIdentitySshKeysMessage] = useState('')
-  const [gitIdentitySshKeysPending, setGitIdentitySshKeysPending] = useState(false)
-  const [gitIdentityPending, setGitIdentityPending] = useState(false)
-  const [gitIdentityError, setGitIdentityError] = useState('')
   const [folderDeletePreview, setFolderDeletePreview] = useState<FolderOperationResult | null>(null)
   const [folderDeleteConfirmationName, setFolderDeleteConfirmationName] = useState('')
   const [folderDeletePending, setFolderDeletePending] = useState(false)
@@ -295,6 +285,8 @@ export default function App() {
       gitContext: gitContext ?? baseInfo.gitContext ?? null,
     }
   }, [baseInfo, gitContext])
+
+  const gitIdentity = useGitIdentityDialog(info, queryClient, setStatusMessage)
 
   const hasRepoMismatch = Boolean(info && !info.pickerMode && viewerRepoPath && info.path && viewerRepoPath !== info.path)
 
@@ -1193,79 +1185,6 @@ export default function App() {
     setSearchQuery('')
   }
 
-  async function loadGitIdentitySupport(): Promise<void> {
-    setGitIdentitySshKeysPending(true)
-    setGitIdentitySshKeysMessage('')
-    try {
-      const keys = await api.getGitIdentitySshKeys()
-      setGitIdentitySshKeys(keys.keys)
-      setGitIdentitySshKeysMessage(keys.message)
-    } catch (error) {
-      setGitIdentitySshKeys([])
-      setGitIdentitySshKeysMessage(getErrorMessage(error, 'Could not load SSH key options.'))
-    } finally {
-      setGitIdentitySshKeysPending(false)
-    }
-  }
-
-  function openGitIdentityDialog(): void {
-    const gitUser = info?.gitContext?.user
-    setGitIdentityName(gitUser?.name ?? '')
-    setGitIdentityEmail(gitUser?.email ?? '')
-    setGitIdentitySshKeyPath(gitUser?.sshKeyPath ?? '')
-    setGitIdentityError('')
-    setGitIdentityDialogOpen(true)
-    void loadGitIdentitySupport()
-  }
-
-  function closeGitIdentityDialog(): void {
-    if (gitIdentityPending) return
-    setGitIdentityDialogOpen(false)
-    setGitIdentityError('')
-  }
-
-  async function saveGitIdentity(): Promise<void> {
-    const name = gitIdentityName.trim()
-    const email = gitIdentityEmail.trim()
-    const sshKeyPath = gitIdentitySshKeyPath.trim()
-
-    if ((name && !email) || (!name && email)) {
-      setGitIdentityError('Git name and email must both be set or both be cleared.')
-      return
-    }
-
-    setGitIdentityPending(true)
-    setGitIdentityError('')
-
-    try {
-      if (sshKeyPath) {
-        await api.validateGitIdentitySshKey(sshKeyPath)
-      }
-      const result = await api.updateGitIdentity({ name, email, sshKeyPath })
-      queryClient.setQueryData<RepoInfo>(['info'], (previous) =>
-        previous
-          ? {
-              ...previous,
-              gitContext: {
-                user: result.user as GitUserIdentity | null,
-                remote: previous.gitContext?.remote ?? null,
-              },
-            }
-          : previous,
-      )
-      queryClient.setQueryData(['git-context'], {
-        user: result.user as GitUserIdentity | null,
-        remote: info?.gitContext?.remote ?? null,
-      })
-      setGitIdentityDialogOpen(false)
-      setStatusMessage(result.message)
-    } catch (error) {
-      setGitIdentityError(getErrorMessage(error, 'Could not update the repository-local Git identity.'))
-    } finally {
-      setGitIdentityPending(false)
-    }
-  }
-
   const canMutateFiles = Boolean(
     info
     && !hasRepoMismatch
@@ -1776,7 +1695,7 @@ export default function App() {
                 onBranchChange={(nextBranch) => {
                   void handleBranchChange(nextBranch)
                 }}
-                onEditGitIdentity={info?.isGitRepo ? openGitIdentityDialog : undefined}
+                onEditGitIdentity={info?.isGitRepo ? gitIdentity.open : undefined}
                 onOpenSearch={openSearch}
                 onOpenChangedFiles={info?.isGitRepo ? () => { void openChangedFiles() } : undefined}
                 onCloseChangedFiles={() => setChangedFiles(null)}
@@ -1918,25 +1837,7 @@ export default function App() {
         onComplete={(input) => api.completePath(input).then((response) => response.suggestions)}
       />
 
-      <GitIdentityDialog
-        open={gitIdentityDialogOpen}
-        pending={gitIdentityPending}
-        error={gitIdentityError}
-        name={gitIdentityName}
-        email={gitIdentityEmail}
-        sshKeyPath={gitIdentitySshKeyPath}
-        sshKeys={gitIdentitySshKeys}
-        sshKeysMessage={gitIdentitySshKeysMessage}
-        sshKeysPending={gitIdentitySshKeysPending}
-        onOpenChange={(open) => {
-          if (!gitIdentityPending) setGitIdentityDialogOpen(open)
-        }}
-        onNameChange={setGitIdentityName}
-        onEmailChange={setGitIdentityEmail}
-        onSshKeyPathChange={setGitIdentitySshKeyPath}
-        onCancel={closeGitIdentityDialog}
-        onSave={() => { void saveGitIdentity() }}
-      />
+      <GitIdentityDialog {...gitIdentity.dialogProps} />
 
       <FolderDeleteDialog
         open={Boolean(folderDeletePreview)}
